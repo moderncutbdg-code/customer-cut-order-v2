@@ -44,7 +44,54 @@ function iso(d) {
   return d.toISOString().slice(0, 19).replace('T', ' ')
 }
 
-function seed(db) {
+function applyBusinessSettings(db, business = {}) {
+  const defaults = {
+    business_name: '',
+    business_address: '',
+    business_phone: '',
+    business_email: '',
+    receipt_footer: 'Terima kasih atas kepercayaan Anda.',
+    monthly_target: '40',
+    logo: '',
+  }
+  const upsert = db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)')
+  for (const [key, def] of Object.entries(defaults)) {
+    upsert.run(key, String(business[key] ?? def))
+  }
+}
+
+// Instalasi bersih: hanya akun admin pertama, profil usaha, dan (opsional) daftar layanan awal.
+// Tidak ada customer, order, pembayaran, atau data contoh.
+function seedClean(db, { admin, business = {}, services = false } = {}) {
+  if (!admin || !admin.username || !admin.password) {
+    throw new Error('Username dan password admin wajib diisi.')
+  }
+  const run = db.transaction(() => {
+    if (db.prepare('SELECT COUNT(*) AS c FROM users').get().c > 0) {
+      const err = new Error('Instalasi sudah pernah dijalankan.')
+      err.status = 409
+      throw err
+    }
+    const hash = bcrypt.hashSync(admin.password, 10)
+    const info = db
+      .prepare('INSERT INTO users (username, name, password_hash, role, active) VALUES (?, ?, ?, ?, 1)')
+      .run(admin.username, admin.name || admin.username, hash, 'admin')
+    applyBusinessSettings(db, business)
+    const addService = db.prepare('INSERT INTO services (name, unit, price, active) VALUES (?, ?, ?, 1)')
+    let serviceCount = 0
+    if (services) {
+      for (const [name, unit, price] of SERVICES) {
+        addService.run(name, unit, price)
+        serviceCount += 1
+      }
+    }
+    return { userId: Number(info.lastInsertRowid), serviceCount }
+  })
+  return run()
+}
+
+function seed(db, options = {}) {
+  if (options.clean) return seedClean(db, options)
   const rnd = mulberry32(20260217)
   const pick = (arr) => arr[Math.floor(rnd() * arr.length)]
   const int = (min, max) => Math.floor(rnd() * (max - min + 1)) + min
@@ -265,4 +312,4 @@ if (require.main === module) {
   db.close()
 }
 
-module.exports = { seed }
+module.exports = { seed, seedClean, applyBusinessSettings }

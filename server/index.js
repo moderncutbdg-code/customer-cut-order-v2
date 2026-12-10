@@ -17,6 +17,7 @@ app.get('/api/health', (req, res) => {
   res.json({ ok: true, time: new Date().toISOString(), version: '1.0.0' })
 })
 
+app.use('/api/setup', require('./routes/setup'))
 app.use('/api/auth', require('./routes/auth'))
 app.use('/api/customers', authRequired, require('./routes/customers'))
 app.use('/api/services', authRequired, require('./routes/services'))

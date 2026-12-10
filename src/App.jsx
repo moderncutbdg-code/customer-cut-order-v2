@@ -4,6 +4,7 @@ import Layout from './components/Layout'
 import { ToastProvider, LoadingBlock } from './components/ui'
 import { useAuth } from './auth'
 import Login from './pages/Login'
+import Setup from './pages/Setup'
 import Dashboard from './pages/Dashboard'
 import Orders from './pages/Orders'
 import OrderForm from './pages/OrderForm'
@@ -47,6 +48,7 @@ export default function App() {
       <Suspense fallback={<LoadingBlock />}>
         <Routes>
           <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
+          <Route path="/setup" element={<Setup />} />
           <Route path="/receipts/:id" element={<Protected><Receipt /></Protected>} />
           <Route
             element={

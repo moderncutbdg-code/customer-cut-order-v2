@@ -187,8 +187,7 @@ ensureColumn('payments', 'credit_used', 'INTEGER NOT NULL DEFAULT 0')
 ensureColumn('payments', 'overpay_credit', 'INTEGER NOT NULL DEFAULT 0')
 ensureColumn('customers', 'balance', 'INTEGER NOT NULL DEFAULT 0')
 
-if (db.prepare('SELECT COUNT(*) AS c FROM users').get().c === 0) {
-  require('./seed').seed(db)
-}
+// Database baru sengaja dibiarkan kosong: installer (/setup) membuat admin pertama
+// dan profil usaha. Isi data contoh dengan `npm run seed` bila diperlukan.
 
 module.exports = db

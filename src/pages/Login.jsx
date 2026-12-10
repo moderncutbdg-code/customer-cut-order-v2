@@ -1,18 +1,26 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Scissors, Eye, EyeOff, ShieldCheck, Sparkles, TrendingUp } from 'lucide-react'
 import { useAuth } from '../auth'
+import { api } from '../api'
 import { Spinner } from '../components/ui'
 import ThemeToggle from '../components/ThemeToggle'
 
 export default function Login() {
   const { login } = useAuth()
   const navigate = useNavigate()
+  const [notInstalled, setNotInstalled] = useState(false)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [show, setShow] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    api('/setup/status')
+      .then((s) => setNotInstalled(!s.installed))
+      .catch(() => {})
+  }, [])
 
   const submit = async (e) => {
     e.preventDefault()
@@ -91,6 +99,11 @@ export default function Login() {
           <div className="card p-6 sm:p-7">
             <h2 className="text-xl font-bold text-ink-900">Masuk ke akun Anda</h2>
             <p className="text-sm text-ink-500 mt-1">Gunakan akun yang diberikan admin.</p>
+            {notInstalled && (
+              <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-700">
+                Database masih kosong. <button type="button" className="font-semibold underline" onClick={() => navigate('/setup')}>Jalankan instalasi awal</button> untuk membuat admin pertama.
+              </div>
+            )}
             <form onSubmit={submit} className="mt-6 space-y-4">
               <div>
                 <label className="label">Username</label>

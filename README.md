@@ -18,11 +18,27 @@ npm run build      # hasil di dist/
 npm start          # Express menyajikan dist/ + API di :3000
 ```
 
-Seed ulang data contoh (database kosong): hapus `server/data/app.db`, lalu jalankan `npm run seed` atau `npm run dev`.
-
 Variabel lingkungan opsional: `PORT`, `DB_PATH`, `JWT_SECRET` (wajib diganti di produksi).
 
+## Instalasi pertama (database kosong)
+
+Database baru **tidak lagi diisi data contoh otomatis**. Saat pertama kali dibuka, aplikasi mendeteksi database kosong dan menampilkan installer:
+
+1. Buka aplikasi (mis. `http://localhost:3000`). Halaman masuk menampilkan "Database masih kosong — jalankan instalasi awal", atau buka langsung `/setup`.
+2. **Profil usaha** — nama usaha (wajib), alamat, telepon/WhatsApp, email, target order per bulan, catatan kaki kuitansi.
+3. **Akun admin** — nama, username, dan password (minimal 8 karakter). Akun ini punya semua izin; akun kasir/operator/supervisor dibuat setelah masuk lewat menu Pengguna.
+4. **Opsi awal** — centang bila ingin 8 layanan umum dimuat sebagai titik awal (harga bisa diubah). Customer, order, dan pembayaran tetap kosong.
+5. Setelah "Selesaikan instalasi", Anda otomatis masuk ke dashboard dengan data kosong.
+
+Catatan:
+- Installer hanya berjalan sekali: begitu ada akun, `/setup` menolak dan menampilkan "Aplikasi sudah terpasang" (server membalas `409`). Penjaga ini ada di server, bukan hanya di tampilan.
+- Halaman installer juga punya tombol tema gelap/terang.
+- Untuk data contoh (latihan/demo) pada database kosong: hapus `server/data/app.db`, jalankan `npm run seed`, lalu masuk dengan akun demo di bawah.
+- Status instalasi bisa dicek tanpa login: `GET /api/setup/status` → `{"installed": false, "counts": {...}}`.
+
 ## Akun demo
+
+Hanya ada bila Anda menjalankan `npm run seed` (lihat bagian Instalasi pertama). Database hasil installer tidak punya akun demo.
 
 | Username | Password | Role |
 | --- | --- | --- |
@@ -48,6 +64,8 @@ Role diatur pada izin per aksi (`server/auth.js`): admin `*`, supervisor hampir 
 - **Audit** — catatan read-only setiap perubahan (aktor, waktu, nilai sebelum/sesudah).
 - **Pengguna** — kelola akun & role, nonaktifkan akun.
 - **Pengaturan** — profil usaha, logo (muncul di kuitansi), target produksi, ganti password, backup database (otomatis harian saat aplikasi jalan).
+- **Instalasi awal** — wizard 3 langkah pada database kosong: profil usaha, akun admin pertama, opsi daftar layanan awal. Hanya bisa dijalankan sekali (dijaga di server).
+- **Tema gelap/terang** — tombol di header dan halaman login, pilihan disimpan per perangkat, default mengikuti preferensi sistem.
 
 ## Saldo customer
 
