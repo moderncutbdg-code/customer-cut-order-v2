@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react'
 import { api, getToken, setToken } from './api'
+import { resetBusiness } from './business'
 
 const AuthContext = createContext(null)
 
@@ -46,6 +47,7 @@ export function AuthProvider({ children }) {
     }
     setToken(null)
     setUser(null)
+    resetBusiness()
   }
 
   const can = (perm) => {

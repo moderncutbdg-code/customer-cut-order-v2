@@ -4,6 +4,7 @@ import { api, downloadFile } from '../api'
 import { ConfirmDialog, Field, LoadingBlock, Modal, PageHeader, Spinner, useToast } from '../components/ui'
 import { formatDateTime } from '../utils'
 import { useAuth } from '../auth'
+import { refreshBusiness } from '../business'
 
 export default function Settings() {
   const { user, can, refresh } = useAuth()
@@ -46,6 +47,7 @@ export default function Settings() {
       await api('/settings', { method: 'PUT', body: form })
       toast.success('Pengaturan usaha disimpan.')
       await loadSettings()
+      await refreshBusiness()
     } catch (err) { toast.error(err.message) } finally { setSaving(false) }
   }
 

@@ -8,6 +8,7 @@ import { useAuth } from '../auth'
 import { api, apiPost } from '../api'
 import { formatDateTime } from '../utils'
 import ThemeToggle from './ThemeToggle'
+import { useBusiness } from '../business'
 
 const NAV = [
   { section: 'Operasional', items: [
@@ -30,14 +31,21 @@ const NAV = [
 ]
 
 function Logo() {
+  const { name, logo } = useBusiness()
   return (
     <Link to="/" className="flex items-center gap-2.5 px-5 h-16 shrink-0">
-      <span className="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm shadow-brand-600/30">
-        <Scissors size={19} />
-      </span>
-      <span className="leading-tight">
-        <span className="block text-sm font-extrabold tracking-tight text-ink-900">LaserCut</span>
-        <span className="block text-[11px] font-medium text-ink-500">Manager</span>
+      {logo ? (
+        <span className="w-9 h-9 rounded-xl bg-white border border-slate-200 flex items-center justify-center overflow-hidden shrink-0">
+          <img src={logo} alt={name} className="w-full h-full object-contain" />
+        </span>
+      ) : (
+        <span className="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm shadow-brand-600/30 shrink-0">
+          <Scissors size={19} />
+        </span>
+      )}
+      <span className="leading-tight min-w-0">
+        <span className="block text-sm font-extrabold tracking-tight text-ink-900 truncate max-w-[9.5rem]">{name}</span>
+        <span className="block text-[11px] font-medium text-ink-500">LaserCut Manager</span>
       </span>
     </Link>
   )
@@ -153,7 +161,7 @@ export default function Layout() {
         </div>
       )}
 
-      <div className="lg:pl-60">
+      <div className={`lg:pl-60 ${drawer ? 'hidden lg:block' : ''}`}>
         <header className="no-print sticky top-0 z-20 h-16 bg-white/90 backdrop-blur border-b border-slate-200 flex items-center gap-2 px-4 sm:px-6">
           <button className="lg:hidden p-2 -ml-2 rounded-lg text-ink-700 hover:bg-slate-100" onClick={() => setDrawer(true)} aria-label="Buka menu">
             <Menu size={22} />
