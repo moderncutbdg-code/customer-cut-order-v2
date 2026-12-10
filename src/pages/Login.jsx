@@ -36,12 +36,6 @@ export default function Login() {
     }
   }
 
-  const quickFill = (u, p) => {
-    setUsername(u)
-    setPassword(p)
-    setError('')
-  }
-
   return (
     <div className="min-h-screen grid lg:grid-cols-2">
       <div className="relative hidden lg:flex flex-col justify-between bg-ink-900 text-white p-10 overflow-hidden">
@@ -135,20 +129,6 @@ export default function Login() {
                 {busy ? <><Spinner size={16} /> Memeriksa…</> : 'Masuk'}
               </button>
             </form>
-            <div className="mt-6 pt-5 border-t border-slate-200">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-500 mb-2">Akun demo</p>
-              <div className="flex flex-wrap gap-1.5">
-                {[
-                  ['admin', 'admin123'], ['kasir', 'kasir123'], ['operator', 'operator123'], ['viewer', 'viewer123'],
-                ].map(([u, p]) => (
-                  <button key={u} type="button" onClick={() => quickFill(u, p)}
-                    className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-[11px] font-medium text-ink-700">
-                    {u}
-                  </button>
-                ))}
-              </div>
-              <p className="text-[11px] text-ink-500 mt-2">Klik untuk mengisi otomatis, lalu tekan Masuk.</p>
-            </div>
           </div>
         </div>
       </div>

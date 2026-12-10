@@ -38,7 +38,8 @@ export default function Dashboard() {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <p className="text-sm text-ink-500">{new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
+          <p className="text-[11px] font-bold uppercase tracking-wider text-brand-600">Dashboard</p>
+          <p className="text-sm text-ink-500 mt-1">{new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
           <h1 className="text-xl sm:text-2xl font-bold text-ink-900 mt-0.5">Selamat datang, {user?.name?.split(' ')[0]}</h1>
         </div>
         <div className="flex gap-2">

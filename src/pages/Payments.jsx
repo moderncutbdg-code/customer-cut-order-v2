@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Check, CreditCard, FileDown, Printer, ReceiptText, Search, Trash2, X } from 'lucide-react'
+import { Check, CreditCard, FileDown, Pencil, Printer, ReceiptText, Search, Trash2, X } from 'lucide-react'
 import { api, downloadFile } from '../api'
 import { BadgeFor, ConfirmDialog, EmptyState, KpiCard, LoadingBlock, Modal, PageHeader, Pagination, useToast } from '../components/ui'
 import PaymentModal from '../components/PaymentModal'
+import PaymentEditModal from '../components/PaymentEditModal'
 import { METHOD, PAYMENT_STATE, formatDate, formatDateTime, rupiah } from '../utils'
 import { useAuth } from '../auth'
 
@@ -19,6 +20,7 @@ export default function Payments() {
   const [page, setPage] = useState(1)
   const [payOpen, setPayOpen] = useState(false)
   const [confirm, setConfirm] = useState(null)
+  const [editing, setEditing] = useState(null)
   const [busy, setBusy] = useState(false)
   const [proof, setProof] = useState(null)
 
@@ -96,11 +98,11 @@ export default function Payments() {
 
       <div className="flex gap-1 mb-4 bg-white p-1 rounded-xl border border-slate-200 w-fit">
         <button onClick={() => { setParams({}); setPage(1) }}
-          className={`px-3.5 py-1.5 rounded-lg text-sm font-semibold ${tab === 'all' ? 'bg-brand-600 text-white' : 'text-ink-700 hover:bg-slate-50'}`}>
+          className={`px-3.5 py-1.5 rounded-lg text-sm font-semibold ${tab === 'all' ? 'tab-active' : 'text-ink-700 hover:bg-slate-50'}`}>
           Semua pembayaran
         </button>
         <button onClick={() => setParams({ tab: 'review' })}
-          className={`px-3.5 py-1.5 rounded-lg text-sm font-semibold ${tab === 'review' ? 'bg-brand-600 text-white' : 'text-ink-700 hover:bg-slate-50'}`}>
+          className={`px-3.5 py-1.5 rounded-lg text-sm font-semibold ${tab === 'review' ? 'tab-active' : 'text-ink-700 hover:bg-slate-50'}`}>
           Perlu ditinjau {pending?.length ? `(${pending.length})` : ''}
         </button>
       </div>
@@ -117,7 +119,7 @@ export default function Payments() {
                     <div className="flex items-center gap-2 flex-wrap">
                       <p className="font-semibold text-ink-900">{p.code}</p>
                       <BadgeFor map={PAYMENT_STATE} value={p.status} />
-                      {p.has_proof && <button onClick={() => openProof(p.id)} className="text-[11px] text-brand-700 hover:underline">Lihat bukti</button>}
+                      {!!p.has_proof && <button onClick={() => openProof(p.id)} className="text-[11px] text-brand-700 hover:underline">Lihat bukti</button>}
                     </div>
                     <p className="text-sm text-ink-700 mt-0.5">{p.customer_name} · <Link to={`/orders/${p.order_id}`} className="text-brand-700 hover:underline">{p.order_no}</Link></p>
                     <p className="text-[11px] text-ink-500">{formatDateTime(p.paid_at)} · {METHOD[p.method]} {p.reference ? `· ${p.reference}` : ''}</p>
@@ -190,7 +192,7 @@ export default function Payments() {
                         <td className="td text-right font-semibold tabular-nums">{rupiah(p.amount)}</td>
                         <td className="td">
                           <div className="flex items-center justify-end gap-1">
-                            {p.has_proof && (
+                            {!!p.has_proof && (
                               <button className="p-1.5 rounded-lg text-ink-500 hover:bg-slate-100" title="Lihat bukti" onClick={() => openProof(p.id)}>
                                 <ReceiptText size={15} />
                               </button>
@@ -199,9 +201,15 @@ export default function Payments() {
                               className="p-1.5 rounded-lg text-brand-700 hover:bg-brand-50" title="Kuitansi">
                               <Printer size={15} />
                             </Link>
+                            {p.status === 'ditolak' && can('payment.write') && (
+                              <button className="p-1.5 rounded-lg text-brand-700 hover:bg-brand-50" title="Edit pembayaran dibatalkan"
+                                aria-label={`Edit pembayaran ${p.code}`} onClick={() => setEditing(p)}>
+                                <Pencil size={15} />
+                              </button>
+                            )}
                             {can('payment.delete') && (
                               <button className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50" title="Hapus"
-                                onClick={() => setConfirm(p)}>
+                                aria-label={`Hapus pembayaran ${p.code}`} onClick={() => setConfirm(p)}>
                                 <Trash2 size={15} />
                               </button>
                             )}
@@ -219,9 +227,10 @@ export default function Payments() {
       )}
 
       <PaymentModal open={payOpen} onClose={() => setPayOpen(false)} onSaved={() => { load(); loadPending() }} />
+      <PaymentEditModal payment={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); loadPending() }} />
       <ConfirmDialog open={!!confirm} onClose={() => setConfirm(null)} onConfirm={removePayment} busy={busy}
         title="Hapus pembayaran?" confirmLabel="Hapus"
-        message={confirm ? `Pembayaran ${confirm.code} sebesar ${rupiah(confirm.amount)} akan dihapus dan sisa tagihan order dihitung ulang.` : ''} />
+        message={confirm ? `Pembayaran ${confirm.code} sebesar ${rupiah(confirm.amount)} akan dihapus permanen dan sisa tagihan order dihitung ulang.` : ''} />
     </div>
   )
 }

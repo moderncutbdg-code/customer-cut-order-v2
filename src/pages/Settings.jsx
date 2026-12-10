@@ -110,8 +110,8 @@ export default function Settings() {
 
       <div className="flex gap-1 mb-4 bg-white p-1 rounded-xl border border-slate-200 w-fit">
         {[['profile', 'Profil usaha', Building2], ['account', 'Akun & password', KeyRound], ['backup', 'Backup data', HardDriveDownload]].map(([k, label, Icon]) => (
-          <button key={k} onClick={() => setTab(k)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold ${tab === k ? 'bg-brand-600 text-white' : 'text-ink-700 hover:bg-slate-50'}`}>
+          <button key={k} onClick={() => setTab(k)} aria-label={label} title={label}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold ${tab === k ? 'tab-active' : 'text-ink-700 hover:bg-slate-50'}`}>
             <Icon size={14} /> <span className="hidden sm:inline">{label}</span>
           </button>
         ))}
@@ -164,7 +164,7 @@ export default function Settings() {
                     <Upload size={14} /> Pilih gambar
                   </button>
                   {form.logo && (
-                    <button type="button" className="btn-ghost btn-sm text-rose-600" onClick={() => setForm({ ...form, logo: '' })}>
+                    <button type="button" className="btn-ghost btn-sm text-rose-600" aria-label="Hapus logo" title="Hapus logo" onClick={() => setForm({ ...form, logo: '' })}>
                       <Trash2 size={14} />
                     </button>
                   )}
@@ -249,7 +249,7 @@ export default function Settings() {
                         <Download size={14} /> Unduh
                       </button>
                       {can('backup.write') && (
-                        <button className="btn-ghost btn-sm text-rose-600" onClick={() => setConfirm(b)}><Trash2 size={14} /></button>
+                        <button className="btn-ghost btn-sm text-rose-600" aria-label="Hapus backup" title="Hapus backup" onClick={() => setConfirm(b)}><Trash2 size={14} /></button>
                       )}
                     </div>
                   </div>

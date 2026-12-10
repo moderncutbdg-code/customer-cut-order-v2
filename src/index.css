@@ -191,6 +191,13 @@
   .badge {
     @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap;
   }
+  .tab-active {
+    @apply bg-brand-600 text-white;
+  }
+  .dark .tab-active {
+    background-color: rgb(67 56 202);
+    color: #fff;
+  }
   .th {
     @apply px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-ink-500 whitespace-nowrap;
   }

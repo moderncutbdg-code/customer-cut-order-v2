@@ -64,10 +64,10 @@ export default function Production() {
       <PageHeader title="Produksi" subtitle="Rekap kerja operator harian dan performa penyelesaian order." />
 
       <div className="flex gap-1 mb-4 bg-white p-1 rounded-xl border border-slate-200 w-fit">
-        <button onClick={() => setTab('daily')} className={`px-3.5 py-1.5 rounded-lg text-sm font-semibold ${tab === 'daily' ? 'bg-brand-600 text-white' : 'text-ink-700 hover:bg-slate-50'}`}>
+        <button onClick={() => setTab('daily')} className={`px-3.5 py-1.5 rounded-lg text-sm font-semibold ${tab === 'daily' ? 'tab-active' : 'text-ink-700 hover:bg-slate-50'}`}>
           Jadwal kerja
         </button>
-        <button onClick={() => setTab('performance')} className={`px-3.5 py-1.5 rounded-lg text-sm font-semibold ${tab === 'performance' ? 'bg-brand-600 text-white' : 'text-ink-700 hover:bg-slate-50'}`}>
+        <button onClick={() => setTab('performance')} className={`px-3.5 py-1.5 rounded-lg text-sm font-semibold ${tab === 'performance' ? 'tab-active' : 'text-ink-700 hover:bg-slate-50'}`}>
           Performa produksi
         </button>
       </div>

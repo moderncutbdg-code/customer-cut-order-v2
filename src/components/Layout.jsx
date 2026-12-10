@@ -228,7 +228,7 @@ export default function Layout() {
           </div>
         </header>
 
-        <main className="p-4 sm:p-6 pb-24 lg:pb-8 max-w-[1400px] mx-auto overflow-x-hidden">
+        <main data-page className="p-4 sm:p-6 pb-24 lg:pb-8 max-w-[1400px] mx-auto overflow-x-hidden">
           <Outlet />
         </main>
       </div>

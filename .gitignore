@@ -2,7 +2,13 @@ node_modules/
 dist/
 spec/
 server/data/
+server/data-real-backup/
 server/backups/
+lasercut-manager-*.db
+*.db-wal
+*.db-shm
 *.log
 .env
 .DS_Store
+.mlai/browser/
+.mlai/learned/

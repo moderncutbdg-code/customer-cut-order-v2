@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { X, CheckCircle2, AlertTriangle, Info, Inbox } from 'lucide-react'
 
 export function Badge({ tone = 'slate', children, className = '' }) {
@@ -42,15 +43,27 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }) {
     const onKey = (e) => e.key === 'Escape' && onClose?.()
     document.addEventListener('keydown', onKey)
     document.body.style.overflow = 'hidden'
+    const root = document.getElementById('root')
+    const page = document.querySelector('main[data-page]')
+    if (root) {
+      root.setAttribute('inert', '')
+      root.setAttribute('aria-hidden', 'true')
+    }
+    if (page) page.style.visibility = 'hidden'
     return () => {
       document.removeEventListener('keydown', onKey)
       document.body.style.overflow = ''
+      if (root) {
+        root.removeAttribute('inert')
+        root.removeAttribute('aria-hidden')
+      }
+      if (page) page.style.visibility = ''
     }
   }, [open, onClose])
   if (!open) return null
   const sizes = { sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-3xl', xl: 'max-w-5xl' }
-  return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-label={title}>
       <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" onClick={onClose} />
       <div className={`relative w-full ${sizes[size]} bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl max-h-[92vh] flex flex-col`}>
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200">
@@ -62,7 +75,8 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }) {
         <div className="px-5 py-4 overflow-y-auto scrollbar-thin">{children}</div>
         {footer && <div className="px-5 py-3.5 border-t border-slate-200 flex justify-end gap-2">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 

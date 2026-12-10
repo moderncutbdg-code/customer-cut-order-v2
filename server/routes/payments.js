@@ -339,11 +339,47 @@ router.patch('/:id/status', requirePerm('payment.write'), (req, res) => {
   res.json(db.prepare('SELECT * FROM payments WHERE id = ?').get(p.id))
 })
 
+router.put('/:id', requirePerm('payment.write'), (req, res) => {
+  const p = db.prepare('SELECT * FROM payments WHERE id = ?').get(req.params.id)
+  if (!p) return res.status(404).json({ error: 'Pembayaran tidak ditemukan.' })
+  if (p.status !== 'ditolak') {
+    return res.status(400).json({ error: 'Hanya pembayaran berstatus ditolak yang dapat diedit.' })
+  }
+  const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(p.order_id)
+  if (!order) return res.status(400).json({ error: 'Order tidak ditemukan.' })
+  const { amount, method = p.method, reference = p.reference, status = p.status, notes = p.notes, paid_at = p.paid_at } = req.body
+  const newAmount = Math.round(Number(amount ?? p.amount))
+  if (!Number.isFinite(newAmount) || newAmount <= 0) return res.status(400).json({ error: 'Jumlah pembayaran tidak valid.' })
+  if (!METHODS.includes(method)) return res.status(400).json({ error: 'Metode pembayaran tidak valid.' })
+  if (!PAY_STATUSES.includes(status)) return res.status(400).json({ error: 'Status pembayaran tidak valid.' })
+  if (status === 'diverifikasi') {
+    if (order.status === 'dibatalkan') return res.status(400).json({ error: 'Order sudah dibatalkan, pembayaran tidak dapat diverifikasi.' })
+    const remaining = remainingFor(p.order_id)
+    if (newAmount > remaining) {
+      return res.status(400).json({ error: `Pembayaran melebihi sisa tagihan order (Rp ${remaining.toLocaleString('id-ID')}).` })
+    }
+  }
+  const rawPaidAt = paid_at ? String(paid_at).replace('T', ' ').slice(0, 19) : p.paid_at
+  // Tanggal saja (tanpa jam) yang tidak mengubah hari tetap memakai jam aslinya.
+  const paidAt = rawPaidAt.length === 10 && String(p.paid_at || '').slice(0, 10) === rawPaidAt ? p.paid_at : rawPaidAt
+  db.prepare(`
+    UPDATE payments SET amount = ?, method = ?, reference = ?, status = ?, notes = ?, paid_at = ?,
+      credit_used = 0, overpay_credit = 0
+    WHERE id = ?
+  `).run(newAmount, method, String(reference || ''), status, String(notes || ''), paidAt, p.id)
+  const row = db.prepare('SELECT * FROM payments WHERE id = ?').get(p.id)
+  logActivity(req.user, 'update', 'payment', p.id,
+    `Mengubah pembayaran ${p.code}: Rp ${p.amount.toLocaleString('id-ID')} (${p.status}) → Rp ${newAmount.toLocaleString('id-ID')} (${status})`,
+    { amount: p.amount, method: p.method, reference: p.reference, status: p.status, notes: p.notes, paid_at: p.paid_at },
+    { amount: newAmount, method, reference, status, notes, paid_at: paidAt })
+  res.json({ ...row, has_proof: db.prepare('SELECT (proof_data IS NOT NULL) AS h FROM payments WHERE id = ?').get(p.id).h === 1 })
+})
+
 router.delete('/:id', requirePerm('payment.delete'), (req, res) => {
   const p = db.prepare('SELECT * FROM payments WHERE id = ?').get(req.params.id)
   if (!p) return res.status(404).json({ error: 'Pembayaran tidak ditemukan.' })
   const tx = db.transaction(() => {
-    reversePaymentBalance(p, req.user, `Pembayaran ${p.code} dihapus`)
+    if (p.status === 'diverifikasi') reversePaymentBalance(p, req.user, `Pembayaran ${p.code} dihapus`)
     db.prepare('DELETE FROM payments WHERE id = ?').run(p.id)
   })
   tx()
