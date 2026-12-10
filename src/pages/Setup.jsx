@@ -105,7 +105,7 @@ export default function Setup() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-100">
+      <div className="min-h-screen flex items-center justify-center">
         <p className="text-sm text-ink-500">Memeriksa status instalasi…</p>
       </div>
     )
@@ -113,7 +113,7 @@ export default function Setup() {
 
   if (status?.installed) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-100 p-6">
+      <div className="min-h-screen flex items-center justify-center p-6">
         <div className="card p-6 max-w-md text-center">
           <CircleCheck className="mx-auto text-emerald-600" size={36} />
           <h1 className="mt-3 text-lg font-bold text-ink-900">Aplikasi sudah terpasang</h1>
@@ -131,7 +131,7 @@ export default function Setup() {
   const counts = status?.counts || {}
 
   return (
-    <div className="min-h-screen bg-slate-100">
+    <div className="min-h-screen">
       <div className="absolute top-4 right-4">
         <ThemeToggle />
       </div>

@@ -138,9 +138,9 @@ export default function Layout() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-100">
+    <div className="min-h-screen">
       {/* Sidebar desktop */}
-      <aside className="hidden lg:flex no-print fixed inset-y-0 left-0 w-60 bg-white border-r border-slate-200 flex-col z-30">
+      <aside className="hidden lg:flex no-print fixed inset-y-0 left-0 w-60 bg-white/85 backdrop-blur-md border-r border-slate-200/80 flex-col z-30">
         <Logo />
         <NavItems />
       </aside>

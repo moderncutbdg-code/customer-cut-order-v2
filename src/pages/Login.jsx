@@ -47,6 +47,7 @@ export default function Login() {
       <div className="relative hidden lg:flex flex-col justify-between bg-ink-900 text-white p-10 overflow-hidden">
         <div className="absolute -top-32 -right-24 w-96 h-96 rounded-full bg-brand-600/30 blur-3xl" />
         <div className="absolute bottom-0 left-0 w-80 h-80 rounded-full bg-amber-400/10 blur-3xl" />
+        <div className="absolute -bottom-24 right-16 w-96 h-96 rounded-full bg-brand-400/20 blur-3xl" />
         <div className="relative flex items-center gap-3">
           <span className="w-10 h-10 rounded-xl bg-brand-600 flex items-center justify-center">
             <Scissors size={20} />

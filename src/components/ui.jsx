@@ -109,7 +109,7 @@ export function PageHeader({ title, subtitle, actions }) {
   return (
     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
       <div>
-        <h1 className="text-xl sm:text-2xl font-bold text-ink-900">{title}</h1>
+        <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-ink-900">{title}</h1>
         {subtitle && <p className="text-sm text-ink-500 mt-0.5">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -127,7 +127,7 @@ export function KpiCard({ label, value, hint, icon: Icon, tone = 'brand', trend 
     slate: 'bg-slate-100 text-slate-600',
   }
   return (
-    <div className="card p-4">
+    <div className="card p-4 transition hover:-translate-y-0.5 hover:shadow-lg hover:shadow-brand-600/10">
       <div className="flex items-start justify-between gap-2">
         <p className="text-xs font-semibold uppercase tracking-wide text-ink-500">{label}</p>
         {Icon && (
@@ -136,7 +136,7 @@ export function KpiCard({ label, value, hint, icon: Icon, tone = 'brand', trend 
           </span>
         )}
       </div>
-      <p className="mt-2 text-xl sm:text-2xl font-bold text-ink-900 tabular-nums">{value}</p>
+      <p className="mt-2 text-xl sm:text-2xl font-extrabold tracking-tight text-ink-900 tabular-nums">{value}</p>
       {(hint || trend) && <p className="text-xs text-ink-500 mt-1">{trend || hint}</p>}
     </div>
   )
