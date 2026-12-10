@@ -1,0 +1,101 @@
+const express = require('express')
+const db = require('../db')
+const { requirePerm } = require('../auth')
+const { logActivity, orderTotals } = require('../helpers')
+
+const router = express.Router()
+
+const baseSelect = `
+  SELECT c.*,
+    (SELECT COUNT(*) FROM orders o WHERE o.customer_id = c.id) AS order_count,
+    (SELECT COALESCE(SUM(p.amount),0) FROM payments p WHERE p.customer_id = c.id AND p.status='diverifikasi') AS total_paid
+  FROM customers c
+`
+
+router.get('/', (req, res) => {
+  const { q, active } = req.query
+  const where = []
+  const params = []
+  if (q) {
+    where.push('(c.name LIKE ? OR c.phone LIKE ? OR c.code LIKE ?)')
+    params.push(`%${q}%`, `%${q}%`, `%${q}%`)
+  }
+  if (active === '1' || active === '0') {
+    where.push('c.active = ?')
+    params.push(Number(active))
+  }
+  const sql = `${baseSelect} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY c.active DESC, c.name COLLATE NOCASE`
+  const rows = db.prepare(sql).all(...params)
+  res.json(rows.map(withBalance))
+})
+
+function withBalance(row) {
+  const outstanding = db
+    .prepare(`
+      SELECT COALESCE(SUM(
+        ((SELECT COALESCE(SUM(subtotal),0) FROM order_items i WHERE i.order_id = o.id) - o.discount) -
+        (SELECT COALESCE(SUM(p.amount),0) FROM payments p WHERE p.order_id = o.id AND p.status='diverifikasi')
+      ),0) AS debt
+      FROM orders o
+      WHERE o.customer_id = ? AND o.status != 'dibatalkan'
+        AND ((SELECT COALESCE(SUM(subtotal),0) FROM order_items i WHERE i.order_id = o.id) - o.discount) >
+            (SELECT COALESCE(SUM(p.amount),0) FROM payments p WHERE p.order_id = o.id AND p.status='diverifikasi')
+    `)
+    .get(row.id)
+  return { ...row, debt: Math.max(outstanding.debt || 0, 0) }
+}
+
+router.get('/:id', (req, res) => {
+  const row = db.prepare(`${baseSelect} WHERE c.id = ?`).get(req.params.id)
+  if (!row) return res.status(404).json({ error: 'Customer tidak ditemukan.' })
+  const orders = db
+    .prepare(`
+      SELECT o.id, o.order_no, o.design, o.status, o.priority, o.created_at, o.deadline, o.completed_at,
+        ((SELECT COALESCE(SUM(subtotal),0) FROM order_items i WHERE i.order_id = o.id) - o.discount) AS total,
+        (SELECT COALESCE(SUM(amount),0) FROM payments p WHERE p.order_id = o.id AND p.status='diverifikasi') AS paid
+      FROM orders o WHERE o.customer_id = ? ORDER BY o.created_at DESC
+    `)
+    .all(row.id)
+  const payments = db
+    .prepare(`
+      SELECT p.*, o.order_no FROM payments p JOIN orders o ON o.id = p.order_id
+      WHERE p.customer_id = ? ORDER BY p.paid_at DESC LIMIT 100
+    `)
+    .all(row.id)
+  const balanceTransactions = db
+    .prepare(`
+      SELECT b.*, o.order_no FROM balance_transactions b LEFT JOIN orders o ON o.id = b.order_id
+      WHERE b.customer_id = ? ORDER BY b.id DESC LIMIT 100
+    `)
+    .all(row.id)
+  res.json({ ...withBalance(row), orders, payments, balanceTransactions })
+})
+
+router.post('/', requirePerm('customer.write'), (req, res) => {
+  const { name, phone, address, notes, active } = req.body
+  if (!name || !String(name).trim()) return res.status(400).json({ error: 'Nama customer wajib diisi.' })
+  const last = db.prepare('SELECT code FROM customers ORDER BY id DESC LIMIT 1').get()
+  const nextNum = last ? Number(last.code.replace(/\D/g, '')) + 1 : 1
+  const code = `CUST-${String(nextNum).padStart(4, '0')}`
+  const info = db
+    .prepare('INSERT INTO customers (code, name, phone, address, notes, active) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(code, String(name).trim(), phone || '', address || '', notes || '', active === 0 ? 0 : 1)
+  const row = db.prepare(`${baseSelect} WHERE c.id = ?`).get(info.lastInsertRowid)
+  logActivity(req.user, 'create', 'customer', row.id, `Menambah customer ${row.name}`, null, row)
+  res.status(201).json(withBalance(row))
+})
+
+router.put('/:id', requirePerm('customer.write'), (req, res) => {
+  const before = db.prepare('SELECT * FROM customers WHERE id = ?').get(req.params.id)
+  if (!before) return res.status(404).json({ error: 'Customer tidak ditemukan.' })
+  const { name, phone, address, notes, active } = req.body
+  if (!name || !String(name).trim()) return res.status(400).json({ error: 'Nama customer wajib diisi.' })
+  db.prepare('UPDATE customers SET name = ?, phone = ?, address = ?, notes = ?, active = ? WHERE id = ?').run(
+    String(name).trim(), phone || '', address || '', notes || '', active === 0 ? 0 : 1, before.id
+  )
+  const after = db.prepare('SELECT * FROM customers WHERE id = ?').get(before.id)
+  logActivity(req.user, 'update', 'customer', after.id, `Mengubah data customer ${after.name}`, before, after)
+  res.json(withBalance(db.prepare(`${baseSelect} WHERE c.id = ?`).get(after.id)))
+})
+
+module.exports = router

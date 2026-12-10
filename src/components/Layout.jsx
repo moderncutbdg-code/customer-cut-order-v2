@@ -1,0 +1,229 @@
+import React, { useEffect, useRef, useState } from 'react'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import {
+  LayoutDashboard, ClipboardList, Factory, Wallet, ReceiptText, Users, Settings, ShieldCheck,
+  Scissors, LogOut, Menu, Bell, ChevronDown, CreditCard, Package, BarChart3, UserCog, X,
+} from 'lucide-react'
+import { useAuth } from '../auth'
+import { api, apiPost } from '../api'
+import { formatDateTime } from '../utils'
+import ThemeToggle from './ThemeToggle'
+
+const NAV = [
+  { section: 'Operasional', items: [
+    { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
+    { to: '/orders', label: 'Order', icon: ClipboardList, perm: 'order.write', readable: true },
+    { to: '/production', label: 'Produksi', icon: Factory, perm: 'production.write', readable: true },
+    { to: '/customers', label: 'Customer', icon: Users, perm: 'customer.write', readable: true },
+    { to: '/services', label: 'Layanan', icon: Package, perm: 'service.write', readable: true },
+  ] },
+  { section: 'Keuangan', items: [
+    { to: '/payments', label: 'Pembayaran', icon: CreditCard, perm: 'payment.write', readable: true },
+    { to: '/expenses', label: 'Pengeluaran', icon: Wallet, perm: 'expense.write', readable: true },
+    { to: '/reports', label: 'Laporan', icon: BarChart3 },
+  ] },
+  { section: 'Sistem', items: [
+    { to: '/audit', label: 'Audit Aktivitas', icon: ShieldCheck, perm: 'audit.read' },
+    { to: '/users', label: 'Pengguna', icon: UserCog, perm: 'user.read' },
+    { to: '/settings', label: 'Pengaturan', icon: Settings },
+  ] },
+]
+
+function Logo() {
+  return (
+    <Link to="/" className="flex items-center gap-2.5 px-5 h-16 shrink-0">
+      <span className="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm shadow-brand-600/30">
+        <Scissors size={19} />
+      </span>
+      <span className="leading-tight">
+        <span className="block text-sm font-extrabold tracking-tight text-ink-900">LaserCut</span>
+        <span className="block text-[11px] font-medium text-ink-500">Manager</span>
+      </span>
+    </Link>
+  )
+}
+
+function NavItems({ onNavigate }) {
+  const { can, user } = useAuth()
+  return (
+    <nav className="flex-1 overflow-y-auto scrollbar-thin px-3 pb-6">
+      {NAV.map((group) => {
+        const items = group.items.filter((it) => {
+          if (!it.perm) return true
+          return can(it.perm) || it.readable || it.perm === 'user.read'
+        })
+        if (!items.length) return null
+        return (
+          <div key={group.section} className="mt-4 first:mt-2">
+            <p className="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-widest text-ink-500">{group.section}</p>
+            <div className="space-y-0.5">
+              {items.map((it) => (
+                <NavLink
+                  key={it.to}
+                  to={it.to}
+                  end={it.end}
+                  onClick={onNavigate}
+                  className={({ isActive }) =>
+                    `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+                      isActive ? 'bg-brand-50 text-brand-700' : 'text-ink-700 hover:bg-slate-100'
+                    }`
+                  }
+                >
+                  <it.icon size={18} className="shrink-0" />
+                  {it.label}
+                </NavLink>
+              ))}
+            </div>
+          </div>
+        )
+      })}
+      <div className="mt-6 mx-1 rounded-xl bg-slate-50 border border-slate-200 p-3">
+        <p className="text-[11px] font-semibold text-ink-700">{user?.name}</p>
+        <p className="text-[11px] text-ink-500">{user?.role_label}</p>
+      </div>
+    </nav>
+  )
+}
+
+export default function Layout() {
+  const { user, logout } = useAuth()
+  const [drawer, setDrawer] = useState(false)
+  const [menu, setMenu] = useState(false)
+  const [notif, setNotif] = useState({ open: false, data: [], unread: 0 })
+  const location = useLocation()
+  const navigate = useNavigate()
+  const menuRef = useRef(null)
+  const notifRef = useRef(null)
+
+  useEffect(() => {
+    setDrawer(false)
+    setMenu(false)
+    setNotif((n) => ({ ...n, open: false }))
+  }, [location.pathname])
+
+  useEffect(() => {
+    const onClick = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) setMenu(false)
+      if (notifRef.current && !notifRef.current.contains(e.target)) setNotif((n) => ({ ...n, open: false }))
+    }
+    document.addEventListener('mousedown', onClick)
+    return () => document.removeEventListener('mousedown', onClick)
+  }, [])
+
+  const loadNotif = async () => {
+    try {
+      const res = await api('/dashboard/notifications')
+      setNotif((n) => ({ ...n, data: res.data, unread: res.unread, open: true }))
+    } catch {
+      /* ignore */
+    }
+  }
+
+  const markRead = async () => {
+    await apiPost('/dashboard/notifications/read', {})
+    setNotif((n) => ({ ...n, unread: 0, data: n.data.map((d) => ({ ...d, read_at: d.read_at || 'now' })) }))
+  }
+
+  const doLogout = async () => {
+    await logout()
+    navigate('/login')
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-100">
+      {/* Sidebar desktop */}
+      <aside className="hidden lg:flex no-print fixed inset-y-0 left-0 w-60 bg-white border-r border-slate-200 flex-col z-30">
+        <Logo />
+        <NavItems />
+      </aside>
+
+      {/* Drawer mobile */}
+      {drawer && (
+        <div className="lg:hidden fixed inset-0 z-40">
+          <div className="absolute inset-0 bg-slate-900/50" onClick={() => setDrawer(false)} />
+          <aside className="relative w-64 max-w-[80vw] h-full bg-white shadow-2xl flex flex-col">
+            <div className="flex items-center justify-between pr-3">
+              <Logo />
+              <button className="p-2 text-ink-500" onClick={() => setDrawer(false)} aria-label="Tutup menu">
+                <X size={20} />
+              </button>
+            </div>
+            <NavItems onNavigate={() => setDrawer(false)} />
+          </aside>
+        </div>
+      )}
+
+      <div className="lg:pl-60">
+        <header className="no-print sticky top-0 z-20 h-16 bg-white/90 backdrop-blur border-b border-slate-200 flex items-center gap-2 px-4 sm:px-6">
+          <button className="lg:hidden p-2 -ml-2 rounded-lg text-ink-700 hover:bg-slate-100" onClick={() => setDrawer(true)} aria-label="Buka menu">
+            <Menu size={22} />
+          </button>
+          <div className="flex-1" />
+          <ThemeToggle />
+          <div className="relative" ref={notifRef}>
+            <button
+              className="relative p-2 rounded-lg text-ink-700 hover:bg-slate-100"
+              onClick={() => (notif.open ? setNotif((n) => ({ ...n, open: false })) : loadNotif())}
+              aria-label="Notifikasi"
+            >
+              <Bell size={20} />
+              {notif.unread > 0 && (
+                <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">
+                  {notif.unread > 9 ? '9+' : notif.unread}
+                </span>
+              )}
+            </button>
+            {notif.open && (
+              <div className="absolute right-0 mt-2 w-80 max-w-[90vw] bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
+                <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
+                  <p className="text-sm font-bold">Notifikasi</p>
+                  <button className="text-xs text-brand-700 hover:underline" onClick={markRead}>Tandai dibaca</button>
+                </div>
+                <div className="max-h-80 overflow-y-auto">
+                  {notif.data.length === 0 && <p className="px-4 py-8 text-center text-sm text-ink-500">Tidak ada notifikasi.</p>}
+                  {notif.data.map((n) => (
+                    <div key={n.id} className={`px-4 py-3 border-b border-slate-50 ${!n.read_at ? 'bg-brand-50/40' : ''}`}>
+                      <p className="text-sm font-semibold text-ink-900">{n.title}</p>
+                      {n.body && <p className="text-xs text-ink-500 mt-0.5">{n.body}</p>}
+                      <p className="text-[11px] text-ink-500 mt-1">{formatDateTime(n.created_at)}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="relative" ref={menuRef}>
+            <button
+              className="flex items-center gap-2 pl-2 pr-1.5 py-1.5 rounded-xl hover:bg-slate-100"
+              onClick={() => setMenu((v) => !v)}
+            >
+              <span className="w-8 h-8 rounded-full bg-brand-100 text-brand-700 font-bold text-xs flex items-center justify-center">
+                {(user?.name || '?').split(' ').map((s) => s[0]).slice(0, 2).join('')}
+              </span>
+              <span className="hidden sm:block text-left leading-tight">
+                <span className="block text-xs font-semibold text-ink-900">{user?.name}</span>
+                <span className="block text-[11px] text-ink-500">{user?.role_label}</span>
+              </span>
+              <ChevronDown size={14} className="text-ink-500 hidden sm:block" />
+            </button>
+            {menu && (
+              <div className="absolute right-0 mt-2 w-52 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5">
+                <Link to="/settings" className="flex items-center gap-2 px-4 py-2 text-sm text-ink-700 hover:bg-slate-50">
+                  <Settings size={16} /> Pengaturan
+                </Link>
+                <button onClick={doLogout} className="w-full flex items-center gap-2 px-4 py-2 text-sm text-rose-600 hover:bg-rose-50">
+                  <LogOut size={16} /> Keluar
+                </button>
+              </div>
+            )}
+          </div>
+        </header>
+
+        <main className="p-4 sm:p-6 pb-24 lg:pb-8 max-w-[1400px] mx-auto overflow-x-hidden">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  )
+}
