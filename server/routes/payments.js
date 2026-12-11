@@ -342,9 +342,6 @@ router.patch('/:id/status', requirePerm('payment.write'), (req, res) => {
 router.put('/:id', requirePerm('payment.write'), (req, res) => {
   const p = db.prepare('SELECT * FROM payments WHERE id = ?').get(req.params.id)
   if (!p) return res.status(404).json({ error: 'Pembayaran tidak ditemukan.' })
-  if (p.status !== 'ditolak') {
-    return res.status(400).json({ error: 'Hanya pembayaran berstatus ditolak yang dapat diedit.' })
-  }
   const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(p.order_id)
   if (!order) return res.status(400).json({ error: 'Order tidak ditemukan.' })
   const { amount, method = p.method, reference = p.reference, status = p.status, notes = p.notes, paid_at = p.paid_at } = req.body
@@ -354,7 +351,12 @@ router.put('/:id', requirePerm('payment.write'), (req, res) => {
   if (!PAY_STATUSES.includes(status)) return res.status(400).json({ error: 'Status pembayaran tidak valid.' })
   if (status === 'diverifikasi') {
     if (order.status === 'dibatalkan') return res.status(400).json({ error: 'Order sudah dibatalkan, pembayaran tidak dapat diverifikasi.' })
-    const remaining = remainingFor(p.order_id)
+    // Sisa tagihan dihitung tanpa pembayaran ini, supaya nominalnya bisa dikoreksi naik/turun.
+    const t = orderTotals(p.order_id)
+    const paidOthers = db
+      .prepare("SELECT COALESCE(SUM(amount),0) AS paid FROM payments WHERE order_id = ? AND status = 'diverifikasi' AND id <> ?")
+      .get(p.order_id, p.id).paid
+    const remaining = Math.max(t.total - paidOthers, 0)
     if (newAmount > remaining) {
       return res.status(400).json({ error: `Pembayaran melebihi sisa tagihan order (Rp ${remaining.toLocaleString('id-ID')}).` })
     }
@@ -362,11 +364,16 @@ router.put('/:id', requirePerm('payment.write'), (req, res) => {
   const rawPaidAt = paid_at ? String(paid_at).replace('T', ' ').slice(0, 19) : p.paid_at
   // Tanggal saja (tanpa jam) yang tidak mengubah hari tetap memakai jam aslinya.
   const paidAt = rawPaidAt.length === 10 && String(p.paid_at || '').slice(0, 10) === rawPaidAt ? p.paid_at : rawPaidAt
-  db.prepare(`
-    UPDATE payments SET amount = ?, method = ?, reference = ?, status = ?, notes = ?, paid_at = ?,
-      credit_used = 0, overpay_credit = 0
-    WHERE id = ?
-  `).run(newAmount, method, String(reference || ''), status, String(notes || ''), paidAt, p.id)
+  const tx = db.transaction(() => {
+    // Efek saldo pembayaran lama dikembalikan dulu; nominal baru dihitung sebagai pembayaran tunai penuh.
+    if (p.status === 'diverifikasi') reversePaymentBalance(p, req.user, `Pembayaran ${p.code} diubah`)
+    db.prepare(`
+      UPDATE payments SET amount = ?, method = ?, reference = ?, status = ?, notes = ?, paid_at = ?,
+        credit_used = 0, overpay_credit = 0
+      WHERE id = ?
+    `).run(newAmount, method, String(reference || ''), status, String(notes || ''), paidAt, p.id)
+  })
+  tx()
   const row = db.prepare('SELECT * FROM payments WHERE id = ?').get(p.id)
   logActivity(req.user, 'update', 'payment', p.id,
     `Mengubah pembayaran ${p.code}: Rp ${p.amount.toLocaleString('id-ID')} (${p.status}) → Rp ${newAmount.toLocaleString('id-ID')} (${status})`,

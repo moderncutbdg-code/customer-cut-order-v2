@@ -133,9 +133,13 @@ test('pembayaran dibatalkan: bisa diedit dan dihapus', async (t) => {
   const orderId = (await api('/orders', { method: 'POST', token, body: { customer_id: c.json.id, items: [{ qty: 1, unit_price: 50000 }] } })).json.id
   const bayar = (await api('/payments', { method: 'POST', token, body: { order_id: orderId, amount: 20000, method: 'tunai' } })).json
 
-  await t.test('pembayaran terverifikasi tidak boleh diedit -> 400', async () => {
+  await t.test('pembayaran terverifikasi bisa diedit langsung', async () => {
     const r = await api(`/payments/${bayar.id}`, { method: 'PUT', token, body: { amount: 25000 } })
-    assert.equal(r.status, 400)
+    assert.equal(r.status, 200)
+    assert.equal(r.json.amount, 25000)
+    assert.equal(r.json.status, 'diverifikasi')
+    const detail = await api(`/orders/${orderId}`, { token })
+    assert.equal(detail.json.balance, 25000)
   })
 
   await t.test('setelah ditolak bisa diedit dan diverifikasi ulang', async () => {

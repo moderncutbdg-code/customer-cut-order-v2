@@ -20,6 +20,7 @@ export default function Payments() {
   const [page, setPage] = useState(1)
   const [payOpen, setPayOpen] = useState(false)
   const [confirm, setConfirm] = useState(null)
+  const [canceling, setCanceling] = useState(null)
   const [editing, setEditing] = useState(null)
   const [busy, setBusy] = useState(false)
   const [proof, setProof] = useState(null)
@@ -61,6 +62,20 @@ export default function Payments() {
       toast.success('Pembayaran dihapus.')
       setConfirm(null)
       load()
+    } catch (e) {
+      toast.error(e.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const cancelPayment = async () => {
+    setBusy(true)
+    try {
+      await api(`/payments/${canceling.id}/status`, { method: 'PATCH', body: { status: 'ditolak' } })
+      toast.success(`Pembayaran ${canceling.code} dibatalkan.`)
+      setCanceling(null)
+      load(); loadPending()
     } catch (e) {
       toast.error(e.message)
     } finally {
@@ -201,10 +216,16 @@ export default function Payments() {
                               className="p-1.5 rounded-lg text-brand-700 hover:bg-brand-50" title="Kuitansi">
                               <Printer size={15} />
                             </Link>
-                            {p.status === 'ditolak' && can('payment.write') && (
-                              <button className="p-1.5 rounded-lg text-brand-700 hover:bg-brand-50" title="Edit pembayaran dibatalkan"
+                            {can('payment.write') && (
+                              <button className="p-1.5 rounded-lg text-brand-700 hover:bg-brand-50" title="Edit pembayaran"
                                 aria-label={`Edit pembayaran ${p.code}`} onClick={() => setEditing(p)}>
                                 <Pencil size={15} />
+                              </button>
+                            )}
+                            {p.status !== 'ditolak' && can('payment.write') && (
+                              <button className="p-1.5 rounded-lg text-amber-600 hover:bg-amber-50" title="Batalkan pembayaran"
+                                aria-label={`Batalkan pembayaran ${p.code}`} onClick={() => setCanceling(p)}>
+                                <X size={15} />
                               </button>
                             )}
                             {can('payment.delete') && (
@@ -226,6 +247,9 @@ export default function Payments() {
         </div>
       )}
 
+      <ConfirmDialog open={!!canceling} onClose={() => setCanceling(null)} onConfirm={cancelPayment} busy={busy}
+        title="Batalkan pembayaran?" confirmLabel="Batalkan"
+        message={canceling ? `Pembayaran ${canceling.code} sebesar ${rupiah(canceling.amount)} akan ditandai dibatalkan. Jika sudah terverifikasi, sisa tagihan order dihitung ulang dan saldo yang dipakai/diperoleh dari pembayaran ini disesuaikan.` : ''} />
       <PaymentModal open={payOpen} onClose={() => setPayOpen(false)} onSaved={() => { load(); loadPending() }} />
       <PaymentEditModal payment={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); loadPending() }} />
       <ConfirmDialog open={!!confirm} onClose={() => setConfirm(null)} onConfirm={removePayment} busy={busy}

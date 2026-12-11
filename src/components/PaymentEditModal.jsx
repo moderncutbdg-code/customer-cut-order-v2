@@ -48,7 +48,7 @@ export default function PaymentEditModal({ payment, onClose, onSaved }) {
       {payment && (
         <form onSubmit={save} className="space-y-3">
           <p className="text-xs text-ink-500">
-            Order <b>{payment.order_no}</b> · {payment.customer_name} · dibatalkan pada {formatDate(payment.paid_at)}
+            Order <b>{payment.order_no}</b> · {payment.customer_name} · {payment.status === 'ditolak' ? 'dibatalkan' : 'dibayar'} pada {formatDate(payment.paid_at)}
           </p>
           <div className="grid grid-cols-2 gap-3">
             <div>
