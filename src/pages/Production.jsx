@@ -93,7 +93,7 @@ export default function Production() {
           </div>
 
           {!work ? <LoadingBlock /> : work.length === 0 ? (
-            <div className="card"><EmptyState title="Tidak ada order pada tanggal ini" description="Coba pilih tanggal lain atau lihat semua prioritas." /></div>
+            <div className="card"><EmptyState title="Tidak ada order pada tanggal ini" description="Order masuk jadwal bila tanggal produksi, tenggat, atau tanggal order dibuat sama dengan tanggal yang dipilih. Coba pilih tanggal lain." /></div>
           ) : (
             <div className="grid md:grid-cols-2 gap-3">
               {work.map((o) => {
@@ -112,7 +112,9 @@ export default function Production() {
                       </div>
                       <div className="text-right shrink-0">
                         <p className={`text-xs font-semibold ${late ? 'text-rose-600' : 'text-ink-500'}`}>
-                          <Clock size={12} className="inline mr-0.5" />{formatDate(o.deadline)}
+                          <Clock size={12} className="inline mr-0.5" />
+                          {o.production_date ? 'Produksi ' : o.deadline ? 'Deadline ' : 'Dibuat '}
+                          {formatDate(o.production_date || o.deadline || o.created_at)}
                         </p>
                         <p className="text-[11px] text-ink-500">{num(o.qty)} {o.units || ''}</p>
                       </div>
@@ -128,7 +130,7 @@ export default function Production() {
 
                     <div className="mt-3 flex flex-col sm:flex-row sm:items-center gap-2">
                       {can('production.write') ? (
-                        <select className="input !py-1.5 !text-xs sm:!w-44" value={o.operator_id || ''} onChange={(e) => assignOperator(o, e.target.value)}>
+                        <select className="input !py-1.5 !text-xs sm:!w-44" aria-label={`Operator untuk ${o.order_no}`} value={o.operator_id || ''} onChange={(e) => assignOperator(o, e.target.value)}>
                           <option value="">Belum ditugaskan</option>
                           {operators.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
                         </select>

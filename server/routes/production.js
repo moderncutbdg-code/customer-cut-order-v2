@@ -9,7 +9,11 @@ router.get('/', (req, res) => {
   const { from, to, date, priority, operator_id, status } = req.query
   const where = []
   const params = []
-  if (date) { where.push('date(o.deadline) = date(?)'); params.push(date) }
+  if (date) {
+    // Masuk jadwal harian bila tanggal produksi, deadline, atau tanggal order dibuat sama dengan tanggal itu.
+    where.push("date(COALESCE(o.production_date, o.deadline, o.created_at)) = date(?)")
+    params.push(date)
+  }
   if (from) { where.push('date(o.deadline) >= date(?)'); params.push(from) }
   if (to) { where.push('date(o.deadline) <= date(?)'); params.push(to) }
   if (priority) { where.push('o.priority = ?'); params.push(priority) }
@@ -23,7 +27,7 @@ router.get('/', (req, res) => {
   const rows = db
     .prepare(`
       SELECT o.id, o.order_no, o.design, o.material, o.status, o.priority, o.deadline, o.production_date,
-        o.production_notes, o.notes, c.name AS customer_name, c.phone AS customer_phone,
+        o.production_notes, o.notes, o.created_at, c.name AS customer_name, c.phone AS customer_phone,
         u.name AS operator_name, o.operator_id,
         (SELECT COALESCE(SUM(qty),0) FROM order_items i WHERE i.order_id = o.id) AS qty,
         (SELECT GROUP_CONCAT(DISTINCT unit) FROM order_items i WHERE i.order_id = o.id) AS units,
@@ -32,7 +36,7 @@ router.get('/', (req, res) => {
       FROM orders o JOIN customers c ON c.id = o.customer_id LEFT JOIN users u ON u.id = o.operator_id
       ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
       ORDER BY CASE o.priority WHEN 'tinggi' THEN 0 WHEN 'normal' THEN 1 ELSE 2 END,
-        COALESCE(o.deadline, '9999-12-31') ASC
+        date(COALESCE(o.production_date, o.deadline, o.created_at)) ASC, o.id ASC
     `)
     .all(...params)
   const items = rows.length
