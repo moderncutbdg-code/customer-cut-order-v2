@@ -5,22 +5,74 @@ import {
   ReceiptText, ShoppingBag, Wallet, Mail,
 } from 'lucide-react'
 import { api } from '../api'
-import { Badge, BadgeFor, EmptyState, KpiCard, LoadingBlock, PageHeader, useToast } from '../components/ui'
+import { Badge, BadgeFor, EmptyState, Field, KpiCard, LoadingBlock, Modal, PageHeader, Spinner, useToast } from '../components/ui'
 import { CustomerFormModal } from './Customers'
 import PaymentModal from '../components/PaymentModal'
 import { ORDER_STATUS, PAYMENT_STATUS, PAYMENT_STATE, METHOD, formatDate, formatDateTime, rupiah, waLink, fillTemplate, DEFAULT_WA } from '../utils'
 import { useAuth } from '../auth'
 import { useBusiness } from '../business'
 
+function BalanceEditModal({ open, customer, onClose, onSaved }) {
+  const toast = useToast()
+  const [mode, setMode] = useState('adjust')
+  const [amount, setAmount] = useState('')
+  const [notes, setNotes] = useState('')
+  const [busy, setBusy] = useState(false)
+  if (!open) return null
+
+  const submit = async (e) => {
+    e.preventDefault()
+    const n = Number(amount)
+    if (!Number.isFinite(n) || n === 0) return toast.error('Isi nominal saldo.')
+    if (mode === 'adjust' && (customer.balance || 0) + n < 0) return toast.error('Saldo akhir tidak boleh negatif.')
+    setBusy(true)
+    try {
+      await api(`/customers/${customer.id}/balance`, { method: 'PUT', body: { mode, amount: n, notes } })
+      toast.success('Saldo customer diperbarui.')
+      onClose(); onSaved()
+    } catch (err) { toast.error(err.message) } finally { setBusy(false) }
+  }
+
+  const preview = mode === 'set' ? Number(amount || 0) : (customer.balance || 0) + Number(amount || 0)
+
+  return (
+    <Modal open={open} onClose={onClose} title={`Edit saldo — ${customer.name}`}>
+      <form onSubmit={submit} className="space-y-3">
+        <div className="flex gap-2">
+          {[['adjust', 'Tambah / kurang'], ['set', 'Tetapkan nilai']].map(([k, v]) => (
+            <button key={k} type="button" onClick={() => setMode(k)}
+              className={`flex-1 px-3 py-2 rounded-xl text-sm font-semibold border transition ${
+                mode === k ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-slate-200 text-ink-600 hover:bg-slate-50'
+              }`}>{v}</button>
+          ))}
+        </div>
+        <Field label={mode === 'set' ? 'Saldo baru (Rp)' : 'Perubahan (boleh minus, contoh -5000)'}>
+          <input className="input" type="number" step="1" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={mode === 'set' ? 'contoh: 10000' : 'contoh: 5000 atau -5000'} />
+        </Field>
+        <Field label="Catatan (opsional)">
+          <input className="input" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="mis. koreksi salah input" />
+        </Field>
+        <p className="text-sm text-ink-500">Saldo sekarang: <b className="text-ink-900">{rupiah(customer.balance || 0)}</b> → setelah simpan: <b className="text-ink-900">{rupiah(preview)}</b></p>
+        <div className="flex justify-end gap-2 pt-1">
+          <button type="button" className="btn" onClick={onClose}>Batal</button>
+          <button type="submit" className="btn-primary" disabled={busy}>{busy && <Spinner size={16} />} Simpan</button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
 export default function CustomerDetail() {
   const { id } = useParams()
-  const { can } = useAuth()
+  const { can, user } = useAuth()
   const toast = useToast()
   const biz = useBusiness()
   const [data, setData] = useState(null)
   const [tab, setTab] = useState('orders')
   const [editOpen, setEditOpen] = useState(false)
   const [payOpen, setPayOpen] = useState(false)
+  const [balOpen, setBalOpen] = useState(false)
+  const isAdmin = user?.role === 'admin'
 
   const load = async () => {
     try {
@@ -76,7 +128,8 @@ export default function CustomerDetail() {
         <KpiCard label="Piutang" value={rupiah(data.debt)} icon={Wallet} tone={data.debt > 0 ? 'rose' : 'slate'}
           hint={data.debt > 0 ? 'Perlu ditagih' : 'Tidak ada tunggakan'} />
         <KpiCard label="Saldo customer" value={rupiah(data.balance || 0)} icon={Wallet} tone="brand"
-          hint={data.balance > 0 ? 'Bisa dipakai bayar order' : 'Belum ada saldo'} />
+          hint={data.balance > 0 ? 'Bisa dipakai bayar order' : 'Belum ada saldo'}
+          action={isAdmin && can('customer.write') ? { label: 'Edit saldo', onClick: () => setBalOpen(true) } : null} />
       </div>
 
       <div className="grid lg:grid-cols-4 gap-4">
@@ -215,6 +268,9 @@ export default function CustomerDetail() {
 
       <CustomerFormModal open={editOpen} customer={data} onClose={() => setEditOpen(false)} onSaved={load} />
       <PaymentModal open={payOpen} onClose={() => setPayOpen(false)} customerId={data.id} onSaved={load} />
+      {balOpen && (
+        <BalanceEditModal open={balOpen} customer={data} onClose={() => setBalOpen(false)} onSaved={load} />
+      )}
     </div>
   )
 }

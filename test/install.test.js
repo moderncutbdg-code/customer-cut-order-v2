@@ -7,7 +7,7 @@ let srv, api
 
 test.before(async () => {
   const { dbPath } = freshDb()
-  srv = await startServer({ dbPath, port: 3211 })
+  srv = await startServer({ dbPath })
   api = client(srv.base)
 })
 

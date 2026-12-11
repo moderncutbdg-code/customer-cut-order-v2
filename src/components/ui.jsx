@@ -131,7 +131,7 @@ export function PageHeader({ title, subtitle, actions }) {
   )
 }
 
-export function KpiCard({ label, value, hint, icon: Icon, tone = 'brand', trend }) {
+export function KpiCard({ label, value, hint, icon: Icon, tone = 'brand', trend, action }) {
   const tones = {
     brand: 'bg-brand-50 text-brand-700',
     green: 'bg-emerald-50 text-emerald-700',
@@ -152,6 +152,11 @@ export function KpiCard({ label, value, hint, icon: Icon, tone = 'brand', trend 
       </div>
       <p className="mt-2 text-xl sm:text-2xl font-extrabold tracking-tight text-ink-900 tabular-nums">{value}</p>
       {(hint || trend) && <p className="text-xs text-ink-500 mt-1">{trend || hint}</p>}
+      {action && (
+        <button type="button" onClick={action.onClick} className="mt-2 text-xs font-semibold text-brand-700 hover:underline">
+          {action.label}
+        </button>
+      )}
     </div>
   )
 }

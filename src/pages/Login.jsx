@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { Scissors, Eye, EyeOff, ShieldCheck, Sparkles, TrendingUp } from 'lucide-react'
 import { useAuth } from '../auth'
 import { api } from '../api'
@@ -11,6 +11,8 @@ export default function Login() {
   const { login } = useAuth()
   const { name: businessName, logo: businessLogo } = useBusiness()
   const navigate = useNavigate()
+  const location = useLocation()
+  const from = location.state?.from && location.state.from !== '/login' ? location.state.from : '/'
   const [notInstalled, setNotInstalled] = useState(false)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -31,7 +33,7 @@ export default function Login() {
     try {
       await login(username, password)
       refreshBusiness()
-      navigate('/', { replace: true })
+      navigate(from, { replace: true })
     } catch (err) {
       setError(err.message)
     } finally {

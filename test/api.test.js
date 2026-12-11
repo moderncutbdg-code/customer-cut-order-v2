@@ -8,7 +8,7 @@ let srv, api, token
 test.before(async () => {
   const { dbPath } = freshDb()
   seed(dbPath, { admin: ADMIN, services: true })
-  srv = await startServer({ dbPath, port: 3210 })
+  srv = await startServer({ dbPath })
   api = client(srv.base)
   const r = await api('/auth/login', { method: 'POST', body: { username: ADMIN.username, password: ADMIN.password } })
   token = r.json.token
@@ -297,6 +297,52 @@ test('nominal bebas seperti 250 diterima form dan tersimpan apa adanya', async (
   })
 })
 
+test('edit saldo customer: hanya admin, tercatat di riwayat transaksi', async (t) => {
+  const c = await api('/customers', { method: 'POST', token, body: { name: 'QA Edit Saldo', phone: '0814' } })
+  const cid = c.json.id
+
+  await t.test('kasir ditolak 403', async () => {
+    await api('/users', { method: 'POST', token, body: { username: 'qa-kasir-saldo', name: 'QA Kasir Saldo', password: 'kasir-123', role: 'kasir' } })
+    const ktok = (await api('/auth/login', { method: 'POST', body: { username: 'qa-kasir-saldo', password: 'kasir-123' } })).json.token
+    const r = await api(`/customers/${cid}/balance`, { method: 'PUT', token: ktok, body: { mode: 'adjust', amount: 1000 } })
+    assert.equal(r.status, 403)
+  })
+
+  await t.test('admin: mode adjust menambah saldo', async () => {
+    const r = await api(`/customers/${cid}/balance`, { method: 'PUT', token, body: { mode: 'adjust', amount: 5000, notes: 'top up manual' } })
+    assert.equal(r.status, 200)
+    assert.equal(r.json.balance, 5000)
+  })
+
+  await t.test('admin: mode set menetapkan nilai pasti', async () => {
+    const r = await api(`/customers/${cid}/balance`, { method: 'PUT', token, body: { mode: 'set', amount: 1200 } })
+    assert.equal(r.status, 200)
+    assert.equal(r.json.balance, 1200)
+    const detail = await api(`/customers/${cid}`, { token })
+    const adjustments = detail.json.balanceTransactions.filter((b) => b.type === 'adjustment')
+    assert.ok(adjustments.length >= 2, `harus ada catatan adjustment, dapat ${adjustments.length}`)
+  })
+
+  await t.test('saldo akhir negatif ditolak', async () => {
+    const r = await api(`/customers/${cid}/balance`, { method: 'PUT', token, body: { mode: 'adjust', amount: -5000 } })
+    assert.equal(r.status, 400)
+    assert.equal((await api(`/customers/${cid}`, { token })).json.balance, 1200)
+  })
+
+  await t.test('mode tidak dikenal ditolak dan saldo tidak berubah', async () => {
+    const r = await api(`/customers/${cid}/balance`, { method: 'PUT', token, body: { mode: 'hapus', amount: 3000 } })
+    assert.equal(r.status, 400)
+    assert.match(r.json.error, /mode/i)
+    assert.equal((await api(`/customers/${cid}`, { token })).json.balance, 1200)
+  })
+
+  await t.test('mode set tidak boleh menghasilkan saldo negatif', async () => {
+    const r = await api(`/customers/${cid}/balance`, { method: 'PUT', token, body: { mode: 'set', amount: -100 } })
+    assert.equal(r.status, 400)
+    assert.equal((await api(`/customers/${cid}`, { token })).json.balance, 1200)
+  })
+})
+
 test('halaman Tentang: isi dapat disimpan admin dan hanya admin', async () => {
   const isi = 'Modern Cut melayani laser cutting kain sejak 2020.'
   const simpan = await api('/settings', { method: 'PUT', token, body: { about_content: isi } })
@@ -318,6 +364,17 @@ test('halaman layanan: pencarian, urutan, dan pilihan tampilan', async () => {
   assert.ok(text.includes('Urutkan layanan'), 'pilihan urutan harus ada')
   assert.ok(text.includes("changeView('table')") && text.includes("changeView('card')"), 'toggle kartu/tabel harus ada')
   assert.ok(text.includes("price_desc") && text.includes("name_desc"), 'opsi urutan harga dan nama harus ada')
+})
+
+test('login kembali ke halaman yang diminta sebelum masuk', () => {
+  const fs = require('node:fs')
+  const path = require('node:path')
+  const login = fs.readFileSync(path.join(__dirname, '..', 'src', 'pages', 'Login.jsx'), 'utf8')
+  const app = fs.readFileSync(path.join(__dirname, '..', 'src', 'App.jsx'), 'utf8')
+  assert.ok(app.includes('state={{ from: location.pathname }}'), 'Protected harus menyimpan halaman asal')
+  assert.ok(login.includes('useLocation'), 'Login harus membaca halaman asal dari state')
+  assert.ok(login.includes('location.state?.from'), 'Login harus memakai halaman asal sebagai tujuan')
+  assert.ok(login.includes('navigate(from, { replace: true })'), 'setelah login harus membuka halaman asal, bukan dashboard')
 })
 
 test('edit dan hapus pembayaran hanya untuk admin', async (t) => {
