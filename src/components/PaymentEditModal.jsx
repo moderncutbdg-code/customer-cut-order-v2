@@ -60,7 +60,7 @@ export default function PaymentEditModal({ payment, onClose, onSaved }) {
               <label className="label">Metode</label>
               <select className="input" aria-label="Metode pembayaran" value={form.method}
                 onChange={(e) => setForm((f) => ({ ...f, method: e.target.value }))}>
-                {Object.entries(METHOD).filter(([k]) => k !== 'saldo').map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                {Object.entries(METHOD).filter(([k]) => k !== 'saldo' || form.method === 'saldo').map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select>
             </div>
             <div>

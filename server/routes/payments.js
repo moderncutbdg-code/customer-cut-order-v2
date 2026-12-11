@@ -347,7 +347,7 @@ router.put('/:id', requirePerm('payment.write'), (req, res) => {
   const { amount, method = p.method, reference = p.reference, status = p.status, notes = p.notes, paid_at = p.paid_at } = req.body
   const newAmount = Math.round(Number(amount ?? p.amount))
   if (!Number.isFinite(newAmount) || newAmount <= 0) return res.status(400).json({ error: 'Jumlah pembayaran tidak valid.' })
-  if (!METHODS.includes(method)) return res.status(400).json({ error: 'Metode pembayaran tidak valid.' })
+  if (!METHODS.includes(method) && !(method === 'saldo' && p.method === 'saldo')) return res.status(400).json({ error: 'Metode pembayaran tidak valid.' })
   if (!PAY_STATUSES.includes(status)) return res.status(400).json({ error: 'Status pembayaran tidak valid.' })
   if (status === 'diverifikasi') {
     if (order.status === 'dibatalkan') return res.status(400).json({ error: 'Order sudah dibatalkan, pembayaran tidak dapat diverifikasi.' })

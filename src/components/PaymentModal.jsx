@@ -117,7 +117,7 @@ export default function PaymentModal({ open, onClose, order, customerId, onSaved
       const fd = new FormData()
       fd.append('amount', cash)
       fd.append('use_balance', saldoUsed)
-      fd.append('method', saldoUsed > 0 && cash === 0 ? 'saldo' : form.method)
+      fd.append('method', form.method)
       fd.append('reference', form.reference)
       fd.append('notes', form.notes)
       fd.append('paid_at', form.paid_at)

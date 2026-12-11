@@ -112,6 +112,45 @@ test('pembayaran: lebih bayar masuk saldo lalu dipakai bertahap', async (t) => {
   })
 })
 
+test('lunasi penuh dengan saldo lewat tombol "Lunasi dengan saldo" (nominal 250)', async (t) => {
+  const fs = require('node:fs')
+  const path = require('node:path')
+
+  await t.test('modal tidak mengirim metode "saldo" ke server', () => {
+    const text = fs.readFileSync(path.join(__dirname, '..', 'src', 'components', 'PaymentModal.jsx'), 'utf8')
+    assert.ok(!text.includes("? 'saldo' : form.method"),
+      'PaymentModal masih mengirim method "saldo" yang ditolak server')
+  })
+
+  const c = await api('/customers', { method: 'POST', token, body: { name: 'QA Lunasi Saldo', phone: '0822' } })
+  const customerId = c.json.id
+  const big = await api('/orders', { method: 'POST', token, body: { customer_id: customerId, items: [{ qty: 1, unit_price: 1000 }] } })
+  const over = await api('/payments', { method: 'POST', token, body: { order_id: big.json.id, amount: 1750, method: 'tunai' } })
+  assert.equal(over.status, 201)
+  assert.equal(over.json.customer_balance, 750)
+
+  const small = (await api('/orders', { method: 'POST', token, body: { customer_id: customerId, items: [{ qty: 1, unit_price: 250 }] } })).json.id
+
+  await t.test('tagihan 250 dilunasi murni dengan saldo', async () => {
+    const p = await api('/payments', { method: 'POST', token, body: { order_id: small, amount: 0, use_balance: 250, method: 'tunai' } })
+    assert.equal(p.status, 201, JSON.stringify(p.json))
+    assert.equal(p.json.amount, 250)
+    assert.equal(p.json.credit_used, 250)
+    assert.equal(p.json.method, 'saldo')
+    assert.equal(p.json.customer_balance, 500)
+    const detail = await api(`/orders/${small}`, { token })
+    assert.equal(detail.json.balance, 0)
+  })
+
+  await t.test('pembayaran berlabel saldo tetap bisa diedit', async () => {
+    const list = await api(`/payments?order_id=${small}`, { token })
+    const pay = list.json.data[0]
+    assert.equal(pay.method, 'saldo')
+    const edit = await api(`/payments/${pay.id}`, { method: 'PUT', token, body: { method: 'saldo', amount: 250 } })
+    assert.equal(edit.status, 200, JSON.stringify(edit.json))
+  })
+})
+
 test('pembayaran: input tidak valid ditolak', async (t) => {
   const c = await api('/customers', { method: 'POST', token, body: { name: 'QA Invalid', phone: '0812' } })
   const orderId = (await api('/orders', { method: 'POST', token, body: { customer_id: c.json.id, items: [{ qty: 1, unit_price: 5000 }] } })).json.id
