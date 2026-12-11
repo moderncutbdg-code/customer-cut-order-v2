@@ -27,7 +27,13 @@ function seed(dbPath, { admin, services = true } = {}) {
 async function startServer({ dbPath, port }) {
   const child = spawn(process.execPath, ['server/index.js'], {
     cwd: ROOT,
-    env: { ...process.env, DB_PATH: dbPath, PORT: String(port), NODE_ENV: 'test' },
+    env: {
+      ...process.env,
+      DB_PATH: dbPath,
+      BACKUP_DIR: path.join(path.dirname(dbPath), 'backups'),
+      PORT: String(port),
+      NODE_ENV: 'test',
+    },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   let log = ''

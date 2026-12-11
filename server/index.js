@@ -29,6 +29,7 @@ app.use('/api/expenses', authRequired, require('./routes/expenses'))
 app.use('/api/dashboard', authRequired, require('./routes/dashboard'))
 app.use('/api/production', authRequired, require('./routes/production'))
 app.use('/api/reports', authRequired, require('./routes/reports'))
+app.use('/api/security', authRequired, require('./routes/security'))
 app.use('/api', authRequired, require('./routes/admin').router)
 
 // Serve frontend build when it exists

@@ -225,7 +225,7 @@ export default function OrderForm() {
                       </div>
                       <div className="col-span-4 sm:col-span-2">
                         <label className="label">Harga</label>
-                        <input type="number" min="0" step="100" className="input" aria-label="Harga satuan item" value={it.unit_price}
+                        <input type="number" min="0" step="1" className="input" aria-label="Harga satuan item" value={it.unit_price}
                           onChange={(e) => setItem(idx, 'unit_price', e.target.value)} />
                       </div>
                       <div className="col-span-12 sm:col-span-2 flex items-end justify-between gap-1">
@@ -271,7 +271,7 @@ export default function OrderForm() {
               <div className="flex justify-between"><span className="text-ink-500">Subtotal</span><span className="tabular-nums">{rupiah(itemsTotal)}</span></div>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-ink-500">Diskon</span>
-                <input type="number" min="0" step="500" className="input !w-32 text-right" aria-label="Diskon order" value={form.discount}
+                <input type="number" min="0" step="1" className="input !w-32 text-right" aria-label="Diskon order" value={form.discount}
                   onChange={(e) => set('discount', e.target.value)} />
               </div>
               <div className="flex justify-between pt-2 border-t border-slate-200 text-base font-bold">

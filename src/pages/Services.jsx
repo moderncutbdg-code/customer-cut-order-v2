@@ -88,7 +88,7 @@ export default function Services() {
               </select>
             </Field>
             <Field label="Harga default (Rp) *">
-              <input type="number" min="0" step="500" className="input" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} required />
+              <input type="number" min="0" step="1" className="input" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} required />
             </Field>
           </div>
           <Field label="Status">

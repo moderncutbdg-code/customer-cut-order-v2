@@ -13,7 +13,7 @@ const baseSelect = `
 `
 
 router.get('/', (req, res) => {
-  const { q, active } = req.query
+  const { q, active, overdue } = req.query
   const where = []
   const params = []
   if (q) {
@@ -25,8 +25,12 @@ router.get('/', (req, res) => {
     params.push(Number(active))
   }
   const sql = `${baseSelect} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY c.active DESC, c.name COLLATE NOCASE`
-  const rows = db.prepare(sql).all(...params)
-  res.json(rows.map(withBalance))
+  let rows = db.prepare(sql).all(...params).map(withBalance)
+  const minDays = Number(overdue)
+  if (Number.isFinite(minDays) && minDays > 0) {
+    rows = rows.filter((r) => r.debt > 0 && r.debt_age_days >= minDays)
+  }
+  res.json(rows)
 })
 
 function withBalance(row) {
@@ -42,7 +46,23 @@ function withBalance(row) {
             (SELECT COALESCE(SUM(p.amount),0) FROM payments p WHERE p.order_id = o.id AND p.status='diverifikasi')
     `)
     .get(row.id)
-  return { ...row, debt: Math.max(outstanding.debt || 0, 0) }
+  // Umur piutang dihitung dari order belum lunas yang paling lama, untuk penanda tindak lanjut.
+  const oldest = db
+    .prepare(`
+      SELECT MIN(date(o.created_at)) AS since,
+        CAST(julianday('now') - julianday(MIN(o.created_at)) AS INTEGER) AS days
+      FROM orders o
+      WHERE o.customer_id = ? AND o.status != 'dibatalkan'
+        AND ((SELECT COALESCE(SUM(subtotal),0) FROM order_items i WHERE i.order_id = o.id) - o.discount) >
+            (SELECT COALESCE(SUM(p.amount),0) FROM payments p WHERE p.order_id = o.id AND p.status='diverifikasi')
+    `)
+    .get(row.id)
+  return {
+    ...row,
+    debt: Math.max(outstanding.debt || 0, 0),
+    debt_since: oldest.since || null,
+    debt_age_days: oldest.days || 0,
+  }
 }
 
 router.get('/:id', (req, res) => {

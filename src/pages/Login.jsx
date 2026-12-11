@@ -37,7 +37,7 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-screen grid lg:grid-cols-2">
+    <div role="main" className="min-h-screen grid lg:grid-cols-2">
       <div className="relative hidden lg:flex flex-col justify-between bg-ink-900 text-white p-10 overflow-hidden">
         <div className="absolute -top-32 -right-24 w-96 h-96 rounded-full bg-brand-600/30 blur-3xl" />
         <div className="absolute bottom-0 left-0 w-80 h-80 rounded-full bg-amber-400/10 blur-3xl" />
@@ -101,17 +101,19 @@ export default function Login() {
             )}
             <form onSubmit={submit} className="mt-6 space-y-4">
               <div>
-                <label className="label">Username</label>
+                <label className="label" htmlFor="login-username">Username</label>
                 <input
+                  id="login-username" name="username"
                   className="input" autoComplete="username" autoFocus
                   value={username} onChange={(e) => setUsername(e.target.value)}
                   placeholder="mis. admin"
                 />
               </div>
               <div>
-                <label className="label">Password</label>
+                <label className="label" htmlFor="login-password">Password</label>
                 <div className="relative">
                   <input
+                    id="login-password" name="password"
                     className="input pr-10" type={show ? 'text' : 'password'} autoComplete="current-password"
                     value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••"
                   />

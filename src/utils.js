@@ -85,6 +85,18 @@ export function waLink(phone, text) {
   return `https://wa.me/${clean}?text=${encodeURIComponent(text || '')}`
 }
 
+export const DEFAULT_WA = {
+  reminder: 'Halo {nama}, order {order} masih memiliki sisa tagihan {sisa} dari total {total}. Mohon konfirmasi pembayaran. Terima kasih — {usaha}.',
+  ready: 'Halo {nama}, order {order} sudah selesai dan siap diambil. Total {total}, sisa {sisa}. Terima kasih — {usaha}.',
+  general: 'Halo {nama}, kami dari {usaha}. Ada yang bisa kami bantu terkait order Anda?',
+}
+
+// Isi penanda {nama}, {order}, {total}, {sisa}, {usaha} pada template pesan.
+export function fillTemplate(template, vars) {
+  return String(template || '').replace(/\{(\w+)\}/g, (whole, key) =>
+    vars[key] === undefined || vars[key] === null ? whole : String(vars[key]))
+}
+
 export function downloadCsv(path, filename) {
   const token = localStorage.getItem('lasercut_token')
   fetch(path, { headers: token ? { Authorization: `Bearer ${token}` } : {} })

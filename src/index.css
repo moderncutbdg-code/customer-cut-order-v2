@@ -249,6 +249,13 @@
     box-shadow: none !important;
     border: none !important;
   }
+  thead {
+    display: table-header-group;
+  }
+  tr,
+  .avoid-break {
+    break-inside: avoid;
+  }
   @page {
     margin: 12mm;
   }

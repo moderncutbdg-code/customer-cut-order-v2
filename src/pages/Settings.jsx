@@ -1,13 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Building2, Download, HardDriveDownload, KeyRound, ImagePlus, Save, Shield, Trash2, Upload } from 'lucide-react'
-import { api, downloadFile } from '../api'
+import { Building2, Download, HardDriveDownload, KeyRound, ImagePlus, LogOut, MessageCircle, RotateCcw, Save, Shield, Trash2, Upload } from 'lucide-react'
+import { api, downloadFile, setToken } from '../api'
 import { ConfirmDialog, Field, LoadingBlock, Modal, PageHeader, Spinner, useToast } from '../components/ui'
 import { formatDateTime } from '../utils'
 import { useAuth } from '../auth'
 import { refreshBusiness } from '../business'
 
+const DEFAULT_WA = {
+  wa_template_reminder: 'Halo {nama}, order {order} masih memiliki sisa tagihan {sisa} dari total {total}. Mohon konfirmasi pembayaran. Terima kasih — {usaha}.',
+  wa_template_ready: 'Halo {nama}, order {order} sudah selesai dan siap diambil. Total {total}, sisa {sisa}. Terima kasih — {usaha}.',
+  wa_template_general: 'Halo {nama}, kami dari {usaha}. Ada yang bisa kami bantu terkait order Anda?',
+}
+
 export default function Settings() {
-  const { user, can, refresh } = useAuth()
+  const { user, can, refresh, logout } = useAuth()
   const toast = useToast()
   const [tab, setTab] = useState('profile')
   const [settings, setSettings] = useState(null)
@@ -21,6 +27,11 @@ export default function Settings() {
   const [backups, setBackups] = useState(null)
   const [backupBusy, setBackupBusy] = useState(false)
   const [confirm, setConfirm] = useState(null)
+  const [restoreTarget, setRestoreTarget] = useState(null)
+  const [restoreWord, setRestoreWord] = useState('')
+  const [restoreBusy, setRestoreBusy] = useState(false)
+  const [loginLogs, setLoginLogs] = useState(null)
+  const [sessionsBusy, setSessionsBusy] = useState(false)
 
   const loadSettings = async () => {
     try {
@@ -30,15 +41,22 @@ export default function Settings() {
         business_name: s.business_name || '', business_address: s.business_address || '',
         business_phone: s.business_phone || '', business_email: s.business_email || '',
         receipt_footer: s.receipt_footer || '', monthly_target: s.monthly_target || '40', logo: s.logo || '',
+        wa_template_reminder: s.wa_template_reminder ?? DEFAULT_WA.wa_template_reminder,
+        wa_template_ready: s.wa_template_ready ?? DEFAULT_WA.wa_template_ready,
+        wa_template_general: s.wa_template_general ?? DEFAULT_WA.wa_template_general,
       })
     } catch (e) { toast.error(e.message) }
   }
   const loadBackups = async () => {
     try { setBackups(await api('/backup')) } catch (e) { toast.error(e.message) }
   }
+  const loadLoginLogs = async () => {
+    try { setLoginLogs(await api('/security/login-logs?limit=50')) } catch (e) { toast.error(e.message) }
+  }
 
   useEffect(() => { loadSettings() }, [])
   useEffect(() => { if (tab === 'backup') loadBackups() }, [tab])
+  useEffect(() => { if (tab === 'security') loadLoginLogs() }, [tab])
 
   const saveProfile = async (e) => {
     e.preventDefault()
@@ -77,11 +95,35 @@ export default function Settings() {
     if (pw.next.length < 6) return toast.error('Password baru minimal 6 karakter.')
     setPwBusy(true)
     try {
-      await api('/auth/password', { method: 'POST', body: { current: pw.current, next: pw.next } })
-      toast.success('Password berhasil diganti.')
+      const res = await api('/auth/password', { method: 'POST', body: { current: pw.current, next: pw.next } })
+      if (res.token) setToken(res.token)
+      toast.success('Password berhasil diganti. Sesi di perangkat lain diakhiri.')
       setPw({ current: '', next: '', confirm: '' })
       refresh()
     } catch (err) { toast.error(err.message) } finally { setPwBusy(false) }
+  }
+
+  const logoutEverywhere = async () => {
+    setSessionsBusy(true)
+    try {
+      await api('/auth/logout-all', { method: 'POST' })
+      toast.success('Semua sesi diakhiri. Silakan login ulang.')
+      await logout()
+    } catch (err) { toast.error(err.message) } finally { setSessionsBusy(false) }
+  }
+
+  const restoreBackup = async () => {
+    if (restoreWord.trim().toUpperCase() !== 'PULIHKAN') {
+      return toast.error('Ketik PULIHKAN untuk mengonfirmasi.')
+    }
+    setRestoreBusy(true)
+    try {
+      const res = await api(`/backup/${restoreTarget.file}/restore`, { method: 'POST', body: { confirm: restoreWord } })
+      setRestoreTarget(null)
+      setRestoreWord('')
+      toast.success(`Database dipulihkan dari ${res.restored}. Backup darurat: ${res.safety}.`)
+      await logout()
+    } catch (err) { toast.error(err.message) } finally { setRestoreBusy(false) }
   }
 
   const makeBackup = async () => {
@@ -109,7 +151,7 @@ export default function Settings() {
       <PageHeader title="Pengaturan" subtitle="Profil usaha, keamanan akun, dan pencadangan data." />
 
       <div className="flex gap-1 mb-4 bg-white p-1 rounded-xl border border-slate-200 w-fit">
-        {[['profile', 'Profil usaha', Building2], ['account', 'Akun & password', KeyRound], ['backup', 'Backup data', HardDriveDownload]].map(([k, label, Icon]) => (
+        {[['profile', 'Profil usaha', Building2], ['account', 'Akun & password', KeyRound], ['wa', 'Template WhatsApp', MessageCircle], ['backup', 'Backup data', HardDriveDownload], ['security', 'Keamanan', Shield]].map(([k, label, Icon]) => (
           <button key={k} onClick={() => setTab(k)} aria-label={label} title={label}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold ${tab === k ? 'tab-active' : 'text-ink-700 hover:bg-slate-50'}`}>
             <Icon size={14} /> <span className="hidden sm:inline">{label}</span>
@@ -181,6 +223,78 @@ export default function Settings() {
         </form>
       ))}
 
+      {tab === 'wa' && (!form ? <LoadingBlock /> : (
+        <form onSubmit={saveProfile} className="card p-5 space-y-4 max-w-3xl">
+          <div>
+            <h2 className="font-bold text-ink-900 flex items-center gap-2"><MessageCircle size={17} /> Template pesan WhatsApp</h2>
+            <p className="text-sm text-ink-500 mt-1">
+              Pesan disiapkan di tombol WhatsApp pada customer dan order. Penanda yang tersedia:
+              {' '}<code className="font-mono text-xs">{'{nama}'}</code>, <code className="font-mono text-xs">{'{order}'}</code>,
+              {' '}<code className="font-mono text-xs">{'{total}'}</code>, <code className="font-mono text-xs">{'{sisa}'}</code>,
+              {' '}<code className="font-mono text-xs">{'{usaha}'}</code>.
+            </p>
+          </div>
+          <Field label="Pengingat tagihan">
+            <textarea rows={3} className="input" value={form.wa_template_reminder} disabled={!writable}
+              onChange={(e) => setForm({ ...form, wa_template_reminder: e.target.value })} />
+          </Field>
+          <Field label="Order selesai / siap diambil">
+            <textarea rows={3} className="input" value={form.wa_template_ready} disabled={!writable}
+              onChange={(e) => setForm({ ...form, wa_template_ready: e.target.value })} />
+          </Field>
+          <Field label="Pesan umum">
+            <textarea rows={3} className="input" value={form.wa_template_general} disabled={!writable}
+              onChange={(e) => setForm({ ...form, wa_template_general: e.target.value })} />
+          </Field>
+          {writable && (
+            <div className="flex flex-wrap justify-end gap-2">
+              <button type="button" className="btn-secondary" onClick={() => setForm({ ...form, ...DEFAULT_WA })}>
+                <RotateCcw size={16} /> Kembalikan contoh
+              </button>
+              <button type="submit" className="btn-primary" disabled={saving}>
+                {saving ? <Spinner size={16} /> : <Save size={16} />} Simpan template
+              </button>
+            </div>
+          )}
+        </form>
+      ))}
+
+      {tab === 'security' && (
+        <div className="space-y-4">
+          <div className="card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="font-bold text-ink-900 flex items-center gap-2"><Shield size={17} /> Sesi dan perangkat</h2>
+              <p className="text-sm text-ink-500 mt-1">Sesi login berlaku 12 jam. Akhiri semua sesi jika ada perangkat yang hilang atau dipakai bersama.</p>
+            </div>
+            <button className="btn-secondary text-rose-600" onClick={logoutEverywhere} disabled={sessionsBusy}>
+              {sessionsBusy ? <Spinner size={16} /> : <LogOut size={16} />} Keluar dari semua perangkat
+            </button>
+          </div>
+
+          <div className="card overflow-hidden">
+            <div className="px-4 py-3 border-b border-slate-100">
+              <h2 className="font-bold text-ink-900">Riwayat login</h2>
+              <p className="text-xs text-ink-500">Catatan hanya-baca. {user?.role === 'admin' ? 'Menampilkan aktivitas semua pengguna.' : 'Menampilkan aktivitas Anda sendiri.'}</p>
+            </div>
+            {!loginLogs ? <LoadingBlock /> : loginLogs.length === 0 ? (
+              <p className="p-6 text-sm text-ink-500">Belum ada riwayat login.</p>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {loginLogs.map((l) => (
+                  <div key={l.id} className="px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3">
+                    <span className={`badge shrink-0 ${l.action === 'login_failed' ? 'bg-rose-100 text-rose-700' : l.action === 'login' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>
+                      {l.action === 'login_failed' ? 'Gagal' : l.action === 'login' ? 'Masuk' : 'Keluar'}
+                    </span>
+                    <span className="text-sm flex-1 min-w-0 break-words">{l.summary}</span>
+                    <span className="text-xs text-ink-500 shrink-0">{formatDateTime(l.created_at)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {tab === 'account' && (
         <div className="grid lg:grid-cols-2 gap-4">
           <form onSubmit={changePassword} className="card p-5 space-y-3">
@@ -228,8 +342,8 @@ export default function Settings() {
               )}
             </div>
             <p className="text-xs text-ink-500 mt-3 bg-slate-50 rounded-lg px-3 py-2">
-              Pulihkan: hentikan aplikasi, salin file backup ke <code className="font-mono">server/data/app.db</code> (ganti nama menjadi app.db), lalu jalankan ulang.
-              Simpan salinan backup di luar server ini juga.
+              Pemulihan bisa langsung dari daftar di bawah (admin, perlu konfirmasi). Kondisi database saat itu otomatis
+              disimpan sebagai backup darurat sebelum ditimpa, dan semua pengguna diminta login ulang. Simpan salinan backup di luar server ini juga.
             </p>
           </div>
 
@@ -244,10 +358,16 @@ export default function Settings() {
                       <p className="text-sm font-medium truncate">{b.file}</p>
                       <p className="text-[11px] text-ink-500">{formatDateTime(b.created_at)} · {Math.round(b.size / 1024)} KB</p>
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       <button className="btn-secondary btn-sm" onClick={() => downloadFile(`/backup/${b.file}/download`, b.file)}>
                         <Download size={14} /> Unduh
                       </button>
+                      {can('backup.restore') && (
+                        <button className="btn-secondary btn-sm" title="Pulihkan database dari backup ini"
+                          onClick={() => { setRestoreTarget(b); setRestoreWord('') }}>
+                          <RotateCcw size={14} /> Pulihkan
+                        </button>
+                      )}
                       {can('backup.write') && (
                         <button className="btn-ghost btn-sm text-rose-600" aria-label="Hapus backup" title="Hapus backup" onClick={() => setConfirm(b)}><Trash2 size={14} /></button>
                       )}
@@ -259,6 +379,25 @@ export default function Settings() {
           </div>
         </div>
       )}
+
+      <Modal open={!!restoreTarget} onClose={() => { setRestoreTarget(null); setRestoreWord('') }} title="Pulihkan database?" size="sm">
+        <div className="space-y-3 text-sm">
+          <p className="text-ink-700">
+            Seluruh data saat ini akan diganti dengan isi <span className="font-medium break-all">{restoreTarget?.file}</span>.
+            Data saat ini diamankan dulu sebagai backup darurat, dan semua pengguna harus login ulang.
+          </p>
+          <Field label="Ketik PULIHKAN untuk melanjutkan">
+            <input className="input" value={restoreWord} autoFocus
+              onChange={(e) => setRestoreWord(e.target.value)} aria-label="Konfirmasi pemulihan" />
+          </Field>
+          <div className="flex justify-end gap-2 pt-1">
+            <button className="btn-secondary" onClick={() => { setRestoreTarget(null); setRestoreWord('') }}>Batal</button>
+            <button className="btn-danger" onClick={restoreBackup} disabled={restoreBusy || restoreWord.trim().toUpperCase() !== 'PULIHKAN'}>
+              {restoreBusy ? <Spinner size={16} /> : <RotateCcw size={16} />} Pulihkan sekarang
+            </button>
+          </div>
+        </div>
+      </Modal>
 
       <ConfirmDialog open={!!confirm} onClose={() => setConfirm(null)} onConfirm={deleteBackup}
         title="Hapus file backup?" message={confirm ? `${confirm.file} akan dihapus permanen.` : ''} />

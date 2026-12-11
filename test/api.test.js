@@ -217,3 +217,173 @@ test('laporan, dashboard dan jejak perubahan', async (t) => {
     assert.equal(upd.status, 400)
   })
 })
+
+test('nominal bebas seperti 250 diterima form dan tersimpan apa adanya', async (t) => {
+  const fs = require('node:fs')
+  const path = require('node:path')
+  const dir = path.join(__dirname, '..', 'src')
+
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)])
+  const files = walk(dir).filter((f) => f.endsWith('.jsx'))
+
+  await t.test('tidak ada input angka yang menolak 250 lewat atribut step', () => {
+    for (const file of files) {
+      const text = fs.readFileSync(file, 'utf8')
+      for (const tag of text.match(/<input[^>]*type="number"[^>]*>/g) || []) {
+        const step = (tag.match(/step="([^"]+)"/) || [])[1]
+        if (step === undefined || step === 'any') continue
+        const ratio = 250 / Number(step)
+        assert.ok(Math.abs(ratio - Math.round(ratio)) < 1e-9,
+          `${path.relative(dir, file)}: step="${step}" menolak nominal 250 pada ${tag.trim()}`)
+      }
+    }
+  })
+
+  await t.test('order dengan harga 250 tersimpan sebagai 250', async () => {
+    const c = await api('/customers', { method: 'POST', token, body: { name: 'Nominal 250', phone: '0899' } })
+    const created = await api('/orders', { method: 'POST', token, body: { customer_id: c.json.id, items: [{ qty: 1, unit_price: 250 }] } })
+    assert.equal(created.status, 201)
+    const detail = await api(`/orders/${created.json.id}`, { token })
+    assert.equal(detail.json.items[0].unit_price, 250)
+    assert.equal(detail.json.items[0].subtotal, 250)
+  })
+})
+
+test('hak akses rinci per pengguna menggantikan izin role', async (t) => {
+  const buat = await api('/users', {
+    method: 'POST', token,
+    body: { username: 'qa-viewer', name: 'QA Viewer', password: 'qa-pass-123', role: 'viewer' },
+  })
+  assert.equal(buat.status, 201)
+  assert.equal(buat.json.permissions, null)
+
+  const login = await api('/auth/login', { method: 'POST', body: { username: 'qa-viewer', password: 'qa-pass-123' } })
+  const vtok = login.json.token
+  assert.equal((await api('/customers', { method: 'POST', token: vtok, body: { name: 'Ditolak' } })).status, 403)
+
+  const ubah = await api(`/users/${buat.json.id}`, {
+    method: 'PUT', token, body: { permissions: ['customer.write', 'report.read'] },
+  })
+  assert.equal(ubah.status, 200)
+  assert.deepEqual([...ubah.json.permissions].sort(), ['customer.write', 'report.read'])
+  // izin baru berlaku tanpa login ulang
+  assert.equal((await api('/customers', { method: 'POST', token: vtok, body: { name: 'Diizinkan' } })).status, 201)
+
+  const balik = await api(`/users/${buat.json.id}`, { method: 'PUT', token, body: { permissions: null } })
+  assert.equal(balik.status, 200)
+  assert.equal(balik.json.permissions, null)
+  assert.equal((await api('/customers', { method: 'POST', token: vtok, body: { name: 'Ditolak lagi' } })).status, 403)
+
+  await t.test('izin tidak dikenal diabaikan', async () => {
+    const r = await api(`/users/${buat.json.id}`, { method: 'PUT', token, body: { permissions: ['customer.write', 'bukan.izin'] } })
+    assert.deepEqual(r.json.permissions, ['customer.write'])
+  })
+})
+
+test('logout semua perangkat mengakhiri token lama', async () => {
+  const login = await api('/auth/login', { method: 'POST', body: { username: 'qa-viewer', password: 'qa-pass-123' } })
+  const t1 = login.json.token
+  assert.equal((await api('/auth/me', { token: t1 })).status, 200)
+  assert.equal((await api('/auth/logout-all', { method: 'POST', token: t1 })).status, 200)
+  assert.equal((await api('/auth/me', { token: t1 })).status, 401)
+
+  const login2 = await api('/auth/login', { method: 'POST', body: { username: 'qa-viewer', password: 'qa-pass-123' } })
+  assert.equal((await api('/auth/me', { token: login2.json.token })).status, 200)
+})
+
+test('riwayat login tercatat, non-admin hanya melihat miliknya', async () => {
+  const admin = await api('/security/login-logs', { token })
+  assert.equal(admin.status, 200)
+  assert.ok(admin.json.some((l) => l.action === 'login'))
+  assert.ok(admin.json.some((l) => l.action === 'login_failed' || l.action === 'logout_all'))
+
+  const login = await api('/auth/login', { method: 'POST', body: { username: 'qa-viewer', password: 'qa-pass-123' } })
+  const own = await api('/security/login-logs', { token: login.json.token })
+  assert.equal(own.status, 200)
+  assert.ok(own.json.length > 0)
+  assert.ok(own.json.every((l) => l.actor_name === 'QA Viewer'))
+})
+
+test('audit bersifat hanya-baca', async () => {
+  const list = await api('/audit', { token })
+  assert.equal(list.status, 200)
+  assert.equal(list.json.read_only, true)
+  assert.equal((await api('/audit', { method: 'PUT', token, body: { summary: 'diubah' } })).status, 405)
+  assert.equal((await api('/audit', { method: 'DELETE', token })).status, 405)
+})
+
+test('piutang berumur dan layanan terlaris tersedia', async () => {
+  const list = await api('/customers', { token })
+  assert.equal(list.status, 200)
+  assert.ok(list.json.every((c) => 'debt_age_days' in c && 'debt_since' in c))
+  assert.equal((await api('/customers?overdue=30', { token })).status, 200)
+
+  const perf = await api('/production/performance', { token })
+  assert.equal(perf.status, 200)
+  assert.ok(Array.isArray(perf.json.topServices))
+})
+
+test('jadwal produksi harian memuat order pada tanggal dibuat walau tanpa deadline', async () => {
+  const c = await api('/customers', { method: 'POST', token, body: { name: 'QA Jadwal', phone: '0811' } })
+  assert.equal(c.status, 201)
+  const order = await api('/orders', { method: 'POST', token, body: { customer_id: c.json.id, items: [{ qty: 1, unit_price: 25000, unit: 'meter' }] } })
+  assert.equal(order.status, 201)
+
+  const today = new Date().toISOString().slice(0, 10)
+  const hariIni = await api(`/production?date=${today}`, { token })
+  assert.equal(hariIni.status, 200)
+  assert.ok(hariIni.json.some((o) => o.id === order.json.id), 'order tanpa deadline harus muncul di jadwal tanggal dibuat')
+
+  const hariLain = await api('/production?date=2020-01-01', { token })
+  assert.equal(hariLain.status, 200)
+  assert.ok(!hariLain.json.some((o) => o.id === order.json.id), 'order tidak boleh muncul di tanggal lain')
+
+  const terjadwal = await api('/orders', { method: 'POST', token, body: { customer_id: c.json.id, production_date: '2030-05-04', items: [{ qty: 1, unit_price: 1000 }] } })
+  assert.equal(terjadwal.status, 201)
+  const padaTanggalProduksi = await api('/production?date=2030-05-04', { token })
+  assert.ok(padaTanggalProduksi.json.some((o) => o.id === terjadwal.json.id), 'order dengan tanggal produksi harus muncul di tanggal itu')
+})
+
+test('server produksi menolak jalan tanpa JWT_SECRET', () => {
+  const { spawnSync } = require('node:child_process')
+  const path = require('node:path')
+  const { dbPath } = freshDb()
+  const env = { ...process.env, NODE_ENV: 'production', DB_PATH: dbPath, PORT: '3212' }
+  delete env.JWT_SECRET
+  const r = spawnSync(process.execPath, ['server/index.js'], {
+    cwd: path.resolve(__dirname, '..'), env, encoding: 'utf8', timeout: 20000,
+  })
+  assert.notEqual(r.status, 0, 'server harus gagal start tanpa JWT_SECRET')
+  assert.match(r.stderr + r.stdout, /JWT_SECRET/)
+})
+
+// Sengaja di akhir: pemulihan menimpa isi database dan mengakhiri semua sesi.
+test('pemulihan database dari backup', async () => {
+  const cadangan = await api('/backup', { method: 'POST', token })
+  assert.equal(cadangan.status, 201)
+  const file = cadangan.json.file
+
+  const setelah = await api('/customers', { method: 'POST', token, body: { name: 'Setelah backup' } })
+  assert.equal(setelah.status, 201)
+
+  const salah = await api(`/backup/${file}/restore`, { method: 'POST', token, body: { confirm: 'salah' } })
+  assert.equal(salah.status, 400)
+
+  const asing = await api('/backup/%2E%2E%2Fpackage.json/restore', { method: 'POST', token, body: { confirm: 'PULIHKAN' } })
+  assert.equal(asing.status, 400)
+
+  const ok = await api(`/backup/${file}/restore`, { method: 'POST', token, body: { confirm: 'PULIHKAN' } })
+  assert.equal(ok.status, 200)
+  assert.equal(ok.json.restored, file)
+  assert.ok(ok.json.safety)
+
+  // semua sesi lama tidak berlaku
+  assert.equal((await api('/customers', { token })).status, 401)
+
+  const login = await api('/auth/login', { method: 'POST', body: { username: ADMIN.username, password: ADMIN.password } })
+  assert.equal(login.status, 200)
+  const hasil = await api('/customers?q=Setelah backup', { token: login.json.token })
+  assert.equal(hasil.json.length, 0, 'customer setelah backup harus hilang')
+})
+

@@ -186,6 +186,23 @@ ensureColumn('payments', 'status', "TEXT NOT NULL DEFAULT 'diverifikasi'")
 ensureColumn('payments', 'credit_used', 'INTEGER NOT NULL DEFAULT 0')
 ensureColumn('payments', 'overpay_credit', 'INTEGER NOT NULL DEFAULT 0')
 ensureColumn('customers', 'balance', 'INTEGER NOT NULL DEFAULT 0')
+ensureColumn('users', 'permissions', 'TEXT')
+ensureColumn('users', 'token_version', 'INTEGER NOT NULL DEFAULT 0')
+
+// Catatan audit bersifat read-only: tidak bisa diubah atau dihapus, termasuk lewat SQL biasa.
+db.exec(`
+CREATE TRIGGER IF NOT EXISTS activity_logs_no_update
+BEFORE UPDATE ON activity_logs
+BEGIN
+  SELECT RAISE(ABORT, 'Catatan audit tidak boleh diubah.');
+END;
+
+CREATE TRIGGER IF NOT EXISTS activity_logs_no_delete
+BEFORE DELETE ON activity_logs
+BEGIN
+  SELECT RAISE(ABORT, 'Catatan audit tidak boleh dihapus.');
+END;
+`)
 
 // Database baru sengaja dibiarkan kosong: installer (/setup) membuat admin pertama
 // dan profil usaha. Isi data contoh dengan `npm run seed` bila diperlukan.

@@ -18,7 +18,7 @@ npm run build      # hasil di dist/
 npm start          # Express menyajikan dist/ + API di :3000
 ```
 
-Variabel lingkungan opsional: `PORT`, `DB_PATH`, `JWT_SECRET` (wajib diganti di produksi).
+Variabel lingkungan opsional: `PORT`, `DB_PATH`, `BACKUP_DIR` (folder backup, default `server/backups`), `JWT_SECRET` (wajib diganti di produksi).
 
 ## Instalasi pertama (database kosong)
 
@@ -51,19 +51,24 @@ Hanya ada bila Anda menjalankan `npm run seed` (lihat bagian Instalasi pertama).
 
 Role diatur pada izin per aksi (`server/auth.js`): admin `*`, supervisor hampir penuh (audit, backup, hapus), kasir operasional, operator hanya status/penugasan produksi, viewer baca saja.
 
+Selain role, izin bisa diatur **per pengguna** di Pengguna → ubah pengguna: hilangkan centang "Ikuti izin bawaan role" lalu pilih izin satu per satu (mis. kasir yang juga boleh melihat audit). Izin tersimpan di `users.permissions` (JSON); kosong berarti mengikuti role. Perubahan izin langsung berlaku tanpa perlu login ulang, dan dicatat di audit.
+
 ## Fitur
 
 - **Dashboard** — pendapatan vs pengeluaran 6 bulan, target produksi, umur piutang, deadline terlewat, peringatan data tidak wajar (order selesai bersisa tagihan, order tanpa item).
-- **Customer** — data kontak, riwayat order & pembayaran, **saldo customer**, sisa tagihan, tautan WhatsApp, cetak kartu piutang.
+- **Pencarian cepat** — kotak pencarian di header (desktop) langsung membuka daftar order dengan kata kunci nomor order, desain, atau nama customer.
+- **Customer** — data kontak, riwayat order & pembayaran, **saldo customer**, sisa tagihan dengan **penanda umur piutang** (badge "X hari" bila piutang tertua sudah lewat 30 hari, ada filter "Piutang > 30 hari"), tautan WhatsApp dari template, cetak kartu piutang.
 - **Order** — multi-item (layanan + qty + satuan + harga), diskon, prioritas, operator, deadline, lampiran desain (gambar/PDF), riwayat perubahan, filter lanjutan (customer, desain, status produksi/pembayaran, prioritas, rentang tanggal).
 - **Pembayaran** — kuitansi otomatis (`KWT-…`), DP, pembayaran gabungan beberapa order (`BYR-…`) dengan alokasi otomatis ke tagihan terlama, status verifikasi (pending/terverifikasi/ditolak), bukti transfer, cetak kuitansi/nota, **bayar lebih → saldo** dan **pemakaian saldo** (sebagian atau seluruhnya).
-- **Produksi** — jadwal kerja harian per prioritas, penugasan operator, pemantauan order terlambat, performa operator (order selesai, tepat waktu, rata-rata hari, nilai selesai), target bulanan.
+- **Produksi** — jadwal kerja harian per prioritas, penugasan operator, pemantauan order terlambat, performa operator (order selesai, tepat waktu, rata-rata hari, nilai selesai), layanan terlaris pada performa produksi, target bulanan.
 - **Pengeluaran** — kategori, metode bayar, filter periode.
 - **Layanan** — harga default per satuan (meter, pcs, cm², lusin, kodi).
 - **Laporan** — laba/rugi per periode, arus harian, metode pembayaran, pengeluaran per kategori, layanan terlaris, customer teratas, piutang; ekspor CSV (order, pembayaran, pengeluaran, laba rugi).
-- **Audit** — catatan read-only setiap perubahan (aktor, waktu, nilai sebelum/sesudah).
-- **Pengguna** — kelola akun & role, nonaktifkan akun.
-- **Pengaturan** — profil usaha, logo (muncul di kuitansi), target produksi, ganti password, backup database (otomatis harian saat aplikasi jalan).
+- **Audit** — catatan read-only setiap perubahan (aktor, waktu, nilai sebelum/sesudah). Hanya-baca benar-benar ditegakkan: endpoint ubah/hapus ditolak `405` dan trigger SQLite menolak `UPDATE`/`DELETE` pada `activity_logs`.
+- **Pengguna** — kelola akun, role, izin per pengguna, nonaktifkan akun, dan **akhiri semua sesi** pengguna (mis. perangkat hilang).
+- **Keamanan** — riwayat login/logout/gagal login beserta perangkat, IP, dan waktu (admin melihat semua pengguna; pengguna lain hanya miliknya), tombol **Keluar dari semua perangkat**.
+- **Pengaturan** — profil usaha, logo (muncul di kuitansi dan panel), target produksi, template pesan WhatsApp (pengingat tagihan, order selesai, pesan umum dengan penanda `{nama}`, `{order}`, `{total}`, `{sisa}`, `{usaha}`), ganti password, backup database (otomatis harian saat aplikasi jalan).
+- **Nota/kuitansi** — halaman cetak dengan logo usaha, footer kuitansi, dan aturan cetak A4 (header tabel berulang, baris tidak terpotong) sehingga bisa disimpan sebagai PDF dari dialog cetak browser.
 - **Instalasi awal** — wizard 3 langkah pada database kosong: profil usaha, akun admin pertama, opsi daftar layanan awal. Hanya bisa dijalankan sekali (dijaga di server).
 - **Tema gelap/terang** — tombol di header dan halaman login, pilihan disimpan per perangkat, default mengikuti preferensi sistem.
 
@@ -87,8 +92,9 @@ server/            Express API + SQLite
   seed.js          data contoh (deterministik)
   auth.js          JWT, role, middleware izin
   helpers.js       log aktivitas, notifikasi, total order
-  routes/          auth, customers, services, orders, payments, expenses,
-                   dashboard, production, reports, admin (users/audit/settings/backup)
+  routes/          auth, security (log login), customers, services, orders,
+                   payments, expenses, dashboard, production, reports,
+                   admin (users/izin/audit/settings/backup+restore)
   data/app.db      database (dibuat otomatis)
   backups/         file backup .db
 src/               React
@@ -100,11 +106,21 @@ src/               React
 
 ## Backup & pemulihan
 
-Backup harian dibuat otomatis ke `server/backups/` saat server mulai, dan bisa dibuat manual di Pengaturan → Backup data. Untuk memulihkan: hentikan aplikasi, salin file backup ke `server/data/app.db`, lalu jalankan ulang. Unduhan backup juga tersedia dari halaman pengaturan.
+Backup harian dibuat otomatis ke `server/backups/` (atau `BACKUP_DIR`) saat server mulai, dan bisa dibuat manual di Pengaturan → Backup data.
+
+**Pemulihan dari aplikasi:** buka Pengaturan → Backup data, klik **Pulihkan** pada backup yang dipilih, lalu ketik `PULIHKAN`. Hanya admin yang boleh melakukannya. Sebelum menimpa data, aplikasi:
+
+1. memeriksa file backup (`integrity_check`, tabel wajib, ada admin aktif);
+2. menyimpan kondisi database saat itu sebagai **backup darurat**;
+3. menyalin isi backup dalam satu transaksi (gagal di tengah = tidak ada yang berubah);
+4. memeriksa relasi antar tabel sebelum menyimpan hasil;
+5. mengakhiri semua sesi login supaya setiap orang masuk dengan data hasil pemulihan.
+
+Cara manual tetap bisa: hentikan aplikasi, salin file backup ke `server/data/app.db`, lalu jalankan ulang. Unduhan backup juga tersedia dari halaman pengaturan.
 
 ## Catatan
 
-- Sesi login berupa JWT berlaku 12 jam; akun nonaktif langsung ditolak.
+- Sesi login berupa JWT berlaku 12 jam; akun nonaktif langsung ditolak. Ganti password dan tombol "Keluar dari semua perangkat" menaikkan `users.token_version`, sehingga token lain langsung tidak berlaku.
 - Perhitungan pendapatan memakai pembayaran berstatus **diverifikasi**; pembayaran pending tidak dihitung sebagai pelunasan.
 - `payments.amount` adalah jumlah yang **diterapkan ke order**, bukan uang yang diterima. Uang lebih dicatat di `overpay_credit` dan baru dihitung sebagai pendapatan ketika saldo itu dipakai pada pembayaran berikutnya (tercatat `credit_used`). Kartu Piutang di dashboard juga menampilkan total saldo customer yang belum terpakai (`customer_credit`).
 - Diskon tidak boleh melebihi total item dan total order tidak boleh lebih kecil dari pembayaran terverifikasi.

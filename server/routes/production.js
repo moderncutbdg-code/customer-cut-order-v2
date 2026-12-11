@@ -116,6 +116,16 @@ router.get('/performance', (req, res) => {
     `)
     .all(from, to)
 
+  const topServices = db
+    .prepare(`
+      SELECT s.name, COUNT(DISTINCT i.order_id) AS orders, COALESCE(SUM(i.qty), 0) AS qty,
+        COALESCE(SUM(i.subtotal), 0) AS total
+      FROM order_items i JOIN orders o ON o.id = i.order_id JOIN services s ON s.id = i.service_id
+      WHERE o.status='selesai' AND date(o.completed_at) BETWEEN date(?) AND date(?)
+      GROUP BY s.id ORDER BY orders DESC, total DESC LIMIT 6
+    `)
+    .all(from, to)
+
   const target = Number(db.prepare("SELECT value FROM settings WHERE key='monthly_target'").get()?.value || 40)
   const monthCompleted = db
     .prepare("SELECT COUNT(*) AS c FROM orders WHERE status='selesai' AND strftime('%Y-%m', completed_at) = strftime('%Y-%m','now')")
@@ -135,6 +145,7 @@ router.get('/performance', (req, res) => {
     overdue,
     completedByDay,
     topDesigns,
+    topServices,
     target: { monthly: target, completed_this_month: monthCompleted, percent: target ? Math.round((monthCompleted / target) * 100) : 0 },
   })
 })

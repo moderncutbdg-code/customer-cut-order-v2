@@ -8,13 +8,15 @@ import { api } from '../api'
 import { Badge, BadgeFor, EmptyState, KpiCard, LoadingBlock, PageHeader, useToast } from '../components/ui'
 import { CustomerFormModal } from './Customers'
 import PaymentModal from '../components/PaymentModal'
-import { ORDER_STATUS, PAYMENT_STATUS, PAYMENT_STATE, METHOD, formatDate, formatDateTime, rupiah, waLink } from '../utils'
+import { ORDER_STATUS, PAYMENT_STATUS, PAYMENT_STATE, METHOD, formatDate, formatDateTime, rupiah, waLink, fillTemplate, DEFAULT_WA } from '../utils'
 import { useAuth } from '../auth'
+import { useBusiness } from '../business'
 
 export default function CustomerDetail() {
   const { id } = useParams()
   const { can } = useAuth()
   const toast = useToast()
+  const biz = useBusiness()
   const [data, setData] = useState(null)
   const [tab, setTab] = useState('orders')
   const [editOpen, setEditOpen] = useState(false)
@@ -33,10 +35,16 @@ export default function CustomerDetail() {
   if (!data) return <LoadingBlock />
 
   const totalValue = data.orders.filter((o) => o.status !== 'dibatalkan').reduce((s, o) => s + (o.total || 0), 0)
-  const reminder = `Halo ${data.name}, kami dari LaserCut Studio.\n` +
-    (data.debt > 0
-      ? `Kami ingin mengingatkan sisa tagihan Anda sebesar ${rupiah(data.debt)} dari ${data.orders.filter((o) => o.paid < o.total && o.status !== 'dibatalkan').length} order.\nMohon konfirmasi jadwal pembayarannya. Terima kasih.`
-      : 'Terima kasih telah menjadi pelanggan kami.')
+  const unpaidCount = data.orders.filter((o) => o.paid < o.total && o.status !== 'dibatalkan').length
+  const templates = biz.templates || {}
+  const unpaidOrder = data.orders.find((o) => o.paid < o.total && o.status !== 'dibatalkan')
+  const reminder = fillTemplate(templates.reminder || DEFAULT_WA.reminder, {
+    nama: data.name,
+    usaha: biz.name,
+    total: rupiah(totalValue),
+    sisa: data.debt > 0 ? rupiah(data.debt) : 'Rp 0',
+    order: unpaidCount === 1 ? (unpaidOrder?.order_no || '') : `${unpaidCount} order`,
+  })
 
   return (
     <div className="space-y-4">

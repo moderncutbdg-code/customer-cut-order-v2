@@ -53,7 +53,7 @@ export default function PaymentEditModal({ payment, onClose, onSaved }) {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="label">Jumlah dibayar</label>
-              <input type="number" min="0" step="500" className="input" aria-label="Jumlah dibayar" value={form.amount}
+              <input type="number" min="0" step="1" className="input" aria-label="Jumlah dibayar" value={form.amount}
                 onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))} />
             </div>
             <div>

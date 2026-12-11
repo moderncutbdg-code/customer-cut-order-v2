@@ -25,6 +25,14 @@ export default function Orders() {
     api('/customers').then(setCustomers).catch(() => {})
   }, [])
 
+  // Pencarian cepat dari header: /orders?q=… langsung mengisi filter.
+  const urlQ = params.get('q') || ''
+  useEffect(() => {
+    if (!urlQ) return
+    setPage(1)
+    setFilters((f) => (f.q === urlQ ? f : { ...f, q: urlQ }))
+  }, [urlQ])
+
   const query = useMemo(() => {
     const p = new URLSearchParams()
     Object.entries(filters).forEach(([k, v]) => v && p.set(k, v))

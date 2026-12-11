@@ -3,8 +3,9 @@ import { Link } from 'react-router-dom'
 import { MessageCircle, Pencil, Plus, Search, UserPlus } from 'lucide-react'
 import { api } from '../api'
 import { Badge, EmptyState, Field, LoadingBlock, Modal, PageHeader, Spinner, useToast } from '../components/ui'
-import { rupiah, waLink } from '../utils'
+import { rupiah, waLink, fillTemplate, DEFAULT_WA } from '../utils'
 import { useAuth } from '../auth'
+import { useBusiness } from '../business'
 
 export function CustomerFormModal({ open, onClose, customer, onSaved }) {
   const toast = useToast()
@@ -77,15 +78,19 @@ export default function Customers() {
   const [rows, setRows] = useState(null)
   const [q, setQ] = useState('')
   const [showInactive, setShowInactive] = useState(false)
+  const [overdueOnly, setOverdueOnly] = useState(false)
   const [modal, setModal] = useState({ open: false, customer: null })
   const { can } = useAuth()
+  const biz = useBusiness()
   const toast = useToast()
+  const waTemplate = biz.templates?.general || DEFAULT_WA.general
 
   const load = async () => {
     try {
       const params = new URLSearchParams()
       if (q) params.set('q', q)
       if (!showInactive) params.set('active', '1')
+      if (overdueOnly) params.set('overdue', '30')
       setRows(await api(`/customers?${params}`))
     } catch (e) {
       toast.error(e.message)
@@ -95,7 +100,7 @@ export default function Customers() {
   useEffect(() => {
     const t = setTimeout(load, 250)
     return () => clearTimeout(t)
-  }, [q, showInactive])
+  }, [q, showInactive, overdueOnly])
 
   return (
     <div>
@@ -114,6 +119,11 @@ export default function Customers() {
             <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)}
               className="rounded border-slate-300 text-brand-600" />
             Tampilkan nonaktif
+          </label>
+          <label className="flex items-center gap-2 text-sm text-ink-700 select-none px-1">
+            <input type="checkbox" checked={overdueOnly} onChange={(e) => setOverdueOnly(e.target.checked)}
+              className="rounded border-slate-300 text-brand-600" />
+            Piutang &gt; 30 hari
           </label>
         </div>
 
@@ -152,7 +162,14 @@ export default function Customers() {
                     <td className="td text-center">{c.order_count}</td>
                     <td className="td text-right tabular-nums hidden sm:table-cell">{rupiah(c.total_paid)}</td>
                     <td className="td text-right tabular-nums">
-                      {c.debt > 0 ? <span className="font-semibold text-rose-600">{rupiah(c.debt)}</span> : <span className="text-emerald-600">—</span>}
+                      {c.debt > 0 ? (
+                        <div className="flex flex-col items-end gap-1">
+                          <span className="font-semibold text-rose-600">{rupiah(c.debt)}</span>
+                          {c.debt_age_days >= 30 && (
+                            <Badge tone="rose">{c.debt_age_days} hari</Badge>
+                          )}
+                        </div>
+                      ) : <span className="text-emerald-600">—</span>}
                     </td>
                     <td className="td text-right tabular-nums hidden sm:table-cell">
                       {c.balance > 0 ? <span className="font-semibold text-brand-700">{rupiah(c.balance)}</span> : <span className="text-ink-500">—</span>}
@@ -160,7 +177,12 @@ export default function Customers() {
                     <td className="td">
                       <div className="flex items-center justify-end gap-1">
                         {c.phone && (
-                          <a href={waLink(c.phone, `Halo ${c.name}, kami dari LaserCut Studio.`)} target="_blank" rel="noreferrer"
+                          <a href={waLink(c.phone, fillTemplate(waTemplate, {
+                            nama: c.name, usaha: biz.name,
+                            total: c.total_paid ? rupiah(c.total_paid) : '',
+                            sisa: c.debt > 0 ? rupiah(c.debt) : '',
+                            order: '',
+                          }).replace(/\s+/g, ' ').trim())} target="_blank" rel="noreferrer"
                             className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50" title="WhatsApp">
                             <MessageCircle size={16} />
                           </a>

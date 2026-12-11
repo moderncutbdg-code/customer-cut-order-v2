@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, ClipboardList, Factory, Wallet, ReceiptText, Users, Settings, ShieldCheck,
-  Scissors, LogOut, Menu, Bell, ChevronDown, CreditCard, Package, BarChart3, UserCog, X,
+  Scissors, LogOut, Menu, Bell, ChevronDown, CreditCard, Package, BarChart3, UserCog, X, Search,
 } from 'lucide-react'
 import { useAuth } from '../auth'
 import { api, apiPost } from '../api'
@@ -98,10 +98,19 @@ export default function Layout() {
   const [drawer, setDrawer] = useState(false)
   const [menu, setMenu] = useState(false)
   const [notif, setNotif] = useState({ open: false, data: [], unread: 0 })
+  const [quick, setQuick] = useState('')
   const location = useLocation()
   const navigate = useNavigate()
   const menuRef = useRef(null)
   const notifRef = useRef(null)
+
+  const submitQuickSearch = (e) => {
+    e.preventDefault()
+    const term = quick.trim()
+    if (!term) return
+    navigate(`/orders?q=${encodeURIComponent(term)}`)
+    setQuick('')
+  }
 
   useEffect(() => {
     setDrawer(false)
@@ -167,6 +176,19 @@ export default function Layout() {
             <Menu size={22} />
           </button>
           <div className="flex-1" />
+          <form onSubmit={submitQuickSearch} className="relative hidden md:block" role="search">
+            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-400 pointer-events-none" />
+            <input
+              className="input !pl-9 !py-2 w-52 lg:w-72"
+              placeholder="Cari no. order atau customer…"
+              aria-label="Pencarian cepat order"
+              value={quick}
+              onChange={(e) => setQuick(e.target.value)}
+            />
+          </form>
+          <Link to="/orders" className="md:hidden p-2 rounded-lg text-ink-700 hover:bg-slate-100" aria-label="Cari order">
+            <Search size={20} />
+          </Link>
           <ThemeToggle />
           <div className="relative" ref={notifRef}>
             <button

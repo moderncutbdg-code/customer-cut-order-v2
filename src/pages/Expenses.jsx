@@ -149,7 +149,7 @@ export default function Expenses() {
               </select>
             </Field>
             <Field label="Jumlah (Rp) *">
-              <input type="number" min="1" step="500" className="input" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} required />
+              <input type="number" min="1" step="1" className="input" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} required />
             </Field>
             <Field label="Metode">
               <select className="input" value={form.method} onChange={(e) => setForm({ ...form, method: e.target.value })}>

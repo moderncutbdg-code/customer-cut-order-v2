@@ -225,6 +225,19 @@ export default function Production() {
                 ))}
                 {perf.topDesigns.length === 0 && <p className="text-sm text-ink-500">—</p>}
               </div>
+              <div className="mt-4 pt-3 border-t border-slate-100">
+                <p className="text-xs font-semibold uppercase tracking-wide text-ink-500 mb-2">Layanan terlaris</p>
+                {(perf.topServices || []).map((s) => (
+                  <div key={s.name} className="py-0.5">
+                    <div className="flex justify-between text-sm gap-2">
+                      <span className="text-ink-700 truncate">{s.name}</span>
+                      <span className="font-semibold shrink-0">{s.orders} order</span>
+                    </div>
+                    <p className="text-[11px] text-ink-500">{s.qty} jumlah · {rupiah(s.total)}</p>
+                  </div>
+                ))}
+                {(perf.topServices || []).length === 0 && <p className="text-sm text-ink-500">—</p>}
+              </div>
             </div>
           </div>
 

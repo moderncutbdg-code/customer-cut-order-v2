@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
 
-const DEFAULT = { name: 'LaserCut Manager', logo: '' }
+const DEFAULT = { name: 'LaserCut Manager', logo: '', templates: {} }
 
 let cache = null
 let pending = null
@@ -16,7 +16,15 @@ export function refreshBusiness() {
   if (pending) return pending
   pending = api('/settings')
     .then((s) => {
-      setCache({ name: (s.business_name || '').trim() || 'LaserCut Manager', logo: s.logo || '' })
+      setCache({
+        name: (s.business_name || '').trim() || 'LaserCut Manager',
+        logo: s.logo || '',
+        templates: {
+          reminder: s.wa_template_reminder || '',
+          ready: s.wa_template_ready || '',
+          general: s.wa_template_general || '',
+        },
+      })
       return cache
     })
     .catch(() => {

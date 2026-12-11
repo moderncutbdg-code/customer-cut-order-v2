@@ -7,14 +7,16 @@ import {
 import { api } from '../api'
 import { BadgeFor, ConfirmDialog, Field, LoadingBlock, PageHeader, Spinner, useToast } from '../components/ui'
 import PaymentModal from '../components/PaymentModal'
-import { ORDER_STATUS, PAYMENT_STATUS, PAYMENT_STATE, PRIORITY, METHOD, formatDate, formatDateTime, num, rupiah, UNIT_LABEL, waLink } from '../utils'
+import { ORDER_STATUS, PAYMENT_STATUS, PAYMENT_STATE, PRIORITY, METHOD, formatDate, formatDateTime, num, rupiah, UNIT_LABEL, waLink, fillTemplate, DEFAULT_WA } from '../utils'
 import { useAuth } from '../auth'
+import { useBusiness } from '../business'
 
 export default function OrderDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { can } = useAuth()
   const toast = useToast()
+  const biz = useBusiness()
   const [order, setOrder] = useState(null)
   const [prod, setProd] = useState(null)
   const [users, setUsers] = useState([])
@@ -134,7 +136,18 @@ export default function OrderDetail() {
 
   if (!order) return <LoadingBlock />
 
-  const waText = `Halo ${order.customer_name}, berikut ringkasan order ${order.order_no}:\n` +
+  const templates = biz.templates || {}
+  const waTemplate = order.status === 'selesai'
+    ? (templates.ready || DEFAULT_WA.ready)
+    : (templates.general || DEFAULT_WA.general)
+  const waIntro = fillTemplate(waTemplate, {
+    nama: order.customer_name,
+    order: order.order_no,
+    usaha: biz.name,
+    total: rupiah(order.total),
+    sisa: order.balance > 0 ? rupiah(order.balance) : 'lunas',
+  })
+  const waText = `${waIntro}\n\nRincian ${order.order_no}:\n` +
     order.items.map((i) => `- ${i.service_name || i.description}: ${num(i.qty)} ${UNIT_LABEL[i.unit] || i.unit} x ${rupiah(i.unit_price)}`).join('\n') +
     `\nTotal: ${rupiah(order.total)}` + (order.balance > 0 ? `\nSisa tagihan: ${rupiah(order.balance)}` : '\nSudah lunas. Terima kasih!') +
     `\nDeadline: ${formatDate(order.deadline)}`

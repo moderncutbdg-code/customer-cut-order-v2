@@ -256,7 +256,7 @@ export default function PaymentModal({ open, onClose, order, customerId, onSaved
               <div className="mt-2.5 flex flex-wrap items-end gap-2">
                 <div className="flex-1 min-w-[140px]">
                   <label className="label !text-brand-800/80">Saldo dipakai</label>
-                  <input type="number" min="0" step="500" className="input" aria-label="Saldo yang dipakai"
+                  <input type="number" min="0" step="1" className="input" aria-label="Saldo yang dipakai"
                     max={Math.min(custBalance, totalDebt)} value={form.use_balance}
                     onChange={(e) => setForm((f) => ({ ...f, use_balance: e.target.value }))} />
                 </div>
@@ -281,7 +281,7 @@ export default function PaymentModal({ open, onClose, order, customerId, onSaved
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="label">{useSaldo ? 'Uang tunai / transfer' : 'Jumlah dibayar *'}</label>
-            <input type="number" min="0" step="500" className="input" aria-label="Jumlah dibayar" value={form.amount}
+            <input type="number" min="0" step="1" className="input" aria-label="Jumlah dibayar" value={form.amount}
               onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))} />
             <p className="text-[11px] text-ink-500 mt-1">Sisa tagihan setelah pembayaran: {rupiah(Math.max(totalDebt - (single ? cash + saldoUsed : cash + saldoUsed), 0))}</p>
           </div>

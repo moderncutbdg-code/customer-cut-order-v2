@@ -44,7 +44,7 @@ export default function Audit() {
       <PageHeader title="Audit Aktivitas" subtitle="Catatan perubahan data yang hanya dapat dibaca dan tidak bisa diedit." />
 
       <div className="rounded-xl bg-brand-50 border border-brand-100 px-4 py-3 text-sm text-brand-800 mb-4 flex items-center gap-2">
-        <ShieldCheck size={16} /> {data?.total || 0} catatan audit tersimpan. Admin tidak dapat mengubah isi catatan.
+        <ShieldCheck size={16} /> {data?.total || 0} catatan audit tersimpan. Catatan hanya-baca: percobaan mengubah atau menghapus ditolak sistem.
       </div>
 
       <div className="card">
