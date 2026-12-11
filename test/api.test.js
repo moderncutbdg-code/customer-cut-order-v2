@@ -297,6 +297,52 @@ test('nominal bebas seperti 250 diterima form dan tersimpan apa adanya', async (
   })
 })
 
+test('edit dan hapus pembayaran hanya untuk admin', async (t) => {
+  // kasir punya izin payment.write/delete dari role, tetapi bukan admin
+  const buat = await api('/users', {
+    method: 'POST', token,
+    body: { username: 'qa-kasir-pay', name: 'QA Kasir Pay', password: 'kasir-123', role: 'kasir' },
+  })
+  assert.equal(buat.status, 201)
+  const login = await api('/auth/login', { method: 'POST', body: { username: 'qa-kasir-pay', password: 'kasir-123' } })
+  const ktok = login.json.token
+  assert.equal((await api('/auth/me', { token: ktok })).json.role, 'kasir')
+
+  const c = await api('/customers', { method: 'POST', token, body: { name: 'QA Admin Only', phone: '0813' } })
+  const o = await api('/orders', { method: 'POST', token, body: { customer_id: c.json.id, items: [{ qty: 1, unit_price: 500 }] } })
+  const pay = await api('/payments', { method: 'POST', token, body: { order_id: o.json.id, amount: 100, method: 'tunai' } })
+  assert.equal(pay.status, 201)
+  const pid = pay.json.id
+
+  await t.test('kasir: edit ditolak 403', async () => {
+    const r = await api(`/payments/${pid}`, { method: 'PUT', token: ktok, body: { amount: 150, method: 'tunai', status: 'belum' } })
+    assert.equal(r.status, 403)
+  })
+  await t.test('kasir: hapus ditolak 403', async () => {
+    const r = await api(`/payments/${pid}`, { method: 'DELETE', token: ktok })
+    assert.equal(r.status, 403)
+  })
+  await t.test('kasir: ubah status ditolak 403', async () => {
+    const r = await api(`/payments/${pid}/status`, { method: 'PATCH', token: ktok, body: { status: 'diverifikasi' } })
+    assert.equal(r.status, 403)
+  })
+  await t.test('kasir: tetap bisa mencatat pembayaran baru', async () => {
+    const r = await api('/payments', { method: 'POST', token: ktok, body: { order_id: o.json.id, amount: 50, method: 'tunai' } })
+    assert.equal(r.status, 201)
+  })
+  await t.test('admin: edit dan hapus tetap jalan', async () => {
+    const r = await api(`/payments/${pid}`, { method: 'PUT', token, body: { amount: 150, method: 'tunai', status: 'pending' } })
+    assert.equal(r.status, 200)
+    const d = await api(`/payments/${pid}`, { method: 'DELETE', token })
+    assert.equal(d.status, 200)
+  })
+  await t.test('tombol edit/hapus hanya dirender untuk admin', async () => {
+    const text = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'src', 'pages', 'Payments.jsx'), 'utf8')
+    assert.ok(text.includes('isAdmin && can(\'payment.write\')'), 'tombol edit harus bergantung pada isAdmin')
+    assert.ok(text.includes('isAdmin && can(\'payment.delete\')'), 'tombol hapus harus bergantung pada isAdmin')
+  })
+})
+
 test('hak akses rinci per pengguna menggantikan izin role', async (t) => {
   const buat = await api('/users', {
     method: 'POST', token,

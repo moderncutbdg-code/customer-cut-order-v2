@@ -132,7 +132,17 @@ function requirePerm(perm) {
   }
 }
 
+// Hanya admin (di luar izin per-permission): edit, hapus, dan ubah status pembayaran.
+function requireAdmin() {
+  return (req, res, next) => {
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Hanya admin yang dapat mengubah atau menghapus pembayaran.' })
+    }
+    next()
+  }
+}
+
 module.exports = {
   SECRET, PERMISSIONS, ALL_PERMS, PERM_LABELS, ROLE_LABELS,
-  permsFor, permsForUser, can, signToken, authRequired, requirePerm,
+  permsFor, permsForUser, can, signToken, authRequired, requirePerm, requireAdmin,
 }

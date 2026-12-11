@@ -11,7 +11,8 @@ import { useAuth } from '../auth'
 export default function Payments() {
   const [params, setParams] = useSearchParams()
   const tab = params.get('tab') === 'review' ? 'review' : 'all'
-  const { can } = useAuth()
+  const { can, user } = useAuth()
+  const isAdmin = user?.role === 'admin'
   const toast = useToast()
   const [filters, setFilters] = useState({ q: '', from: '', to: '', method: '', status: '' })
   const [rows, setRows] = useState(null)
@@ -216,19 +217,19 @@ export default function Payments() {
                               className="p-1.5 rounded-lg text-brand-700 hover:bg-brand-50" title="Kuitansi">
                               <Printer size={15} />
                             </Link>
-                            {can('payment.write') && (
+                            {isAdmin && can('payment.write') && (
                               <button className="p-1.5 rounded-lg text-brand-700 hover:bg-brand-50" title="Edit pembayaran"
                                 aria-label={`Edit pembayaran ${p.code}`} onClick={() => setEditing(p)}>
                                 <Pencil size={15} />
                               </button>
                             )}
-                            {p.status !== 'ditolak' && can('payment.write') && (
+                            {p.status !== 'ditolak' && isAdmin && can('payment.write') && (
                               <button className="p-1.5 rounded-lg text-amber-600 hover:bg-amber-50" title="Batalkan pembayaran"
                                 aria-label={`Batalkan pembayaran ${p.code}`} onClick={() => setCanceling(p)}>
                                 <X size={15} />
                               </button>
                             )}
-                            {can('payment.delete') && (
+                            {isAdmin && can('payment.delete') && (
                               <button className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50" title="Hapus"
                                 aria-label={`Hapus pembayaran ${p.code}`} onClick={() => setConfirm(p)}>
                                 <Trash2 size={15} />

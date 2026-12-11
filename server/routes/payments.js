@@ -1,7 +1,7 @@
 const express = require('express')
 const multer = require('multer')
 const db = require('../db')
-const { requirePerm } = require('../auth')
+const { requirePerm, requireAdmin } = require('../auth')
 const { logActivity, notify, orderTotals } = require('../helpers')
 const { balanceOf, adjustBalance, reversePaymentBalance } = require('../balance')
 
@@ -317,7 +317,7 @@ router.post('/batch', requirePerm('payment.write'), upload.single('proof'), (req
   })
 })
 
-router.patch('/:id/status', requirePerm('payment.write'), (req, res) => {
+router.patch('/:id/status', requirePerm('payment.write'), requireAdmin(), (req, res) => {
   const p = db.prepare('SELECT * FROM payments WHERE id = ?').get(req.params.id)
   if (!p) return res.status(404).json({ error: 'Pembayaran tidak ditemukan.' })
   const { status } = req.body
@@ -339,7 +339,7 @@ router.patch('/:id/status', requirePerm('payment.write'), (req, res) => {
   res.json(db.prepare('SELECT * FROM payments WHERE id = ?').get(p.id))
 })
 
-router.put('/:id', requirePerm('payment.write'), (req, res) => {
+router.put('/:id', requirePerm('payment.write'), requireAdmin(), (req, res) => {
   const p = db.prepare('SELECT * FROM payments WHERE id = ?').get(req.params.id)
   if (!p) return res.status(404).json({ error: 'Pembayaran tidak ditemukan.' })
   const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(p.order_id)
@@ -382,7 +382,7 @@ router.put('/:id', requirePerm('payment.write'), (req, res) => {
   res.json({ ...row, has_proof: db.prepare('SELECT (proof_data IS NOT NULL) AS h FROM payments WHERE id = ?').get(p.id).h === 1 })
 })
 
-router.delete('/:id', requirePerm('payment.delete'), (req, res) => {
+router.delete('/:id', requirePerm('payment.delete'), requireAdmin(), (req, res) => {
   const p = db.prepare('SELECT * FROM payments WHERE id = ?').get(req.params.id)
   if (!p) return res.status(404).json({ error: 'Pembayaran tidak ditemukan.' })
   const tx = db.transaction(() => {
