@@ -297,6 +297,21 @@ test('nominal bebas seperti 250 diterima form dan tersimpan apa adanya', async (
   })
 })
 
+test('halaman Tentang: isi dapat disimpan admin dan hanya admin', async () => {
+  const isi = 'Modern Cut melayani laser cutting kain sejak 2020.'
+  const simpan = await api('/settings', { method: 'PUT', token, body: { about_content: isi } })
+  assert.equal(simpan.status, 200)
+  const baca = await api('/settings', { token })
+  assert.equal(baca.json.about_content, isi)
+
+  const kasir = await api('/users', { method: 'POST', token, body: { username: 'qa-kasir-about', name: 'QA Kasir About', password: 'kasir-123', role: 'kasir' } })
+  assert.equal(kasir.status, 201)
+  const login = await api('/auth/login', { method: 'POST', body: { username: 'qa-kasir-about', password: 'kasir-123' } })
+  const tolak = await api('/settings', { method: 'PUT', token: login.json.token, body: { about_content: 'diubah kasir' } })
+  assert.equal(tolak.status, 403)
+  assert.equal((await api('/settings', { token })).json.about_content, isi)
+})
+
 test('halaman layanan: pencarian, urutan, dan pilihan tampilan', async () => {
   const text = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'src', 'pages', 'Services.jsx'), 'utf8')
   assert.ok(text.includes('Cari layanan'), 'kolom pencarian layanan harus ada')

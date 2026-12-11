@@ -128,7 +128,7 @@ router.all('/audit', (req, res) => res.status(405).json({ error: 'Audit aktivita
 // ---------- Settings ----------
 const SETTINGS_KEYS = [
   'business_name', 'business_address', 'business_phone', 'business_email', 'receipt_footer',
-  'logo', 'monthly_target', 'wa_template_reminder', 'wa_template_ready', 'wa_template_general',
+  'logo', 'monthly_target', 'wa_template_reminder', 'wa_template_ready', 'wa_template_general', 'about_content',
 ]
 
 router.get('/settings', (req, res) => {

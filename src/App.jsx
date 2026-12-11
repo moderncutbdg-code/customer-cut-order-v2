@@ -20,6 +20,8 @@ import Reports from './pages/Reports'
 import Audit from './pages/Audit'
 import Users from './pages/Users'
 import Settings from './pages/Settings'
+import Docs from './pages/Docs'
+import About from './pages/About'
 
 function Protected({ children }) {
   const { user, loading } = useAuth()
@@ -72,6 +74,8 @@ export default function App() {
             <Route path="/audit" element={<Audit />} />
             <Route path="/users" element={<Users />} />
             <Route path="/settings" element={<Settings />} />
+            <Route path="/docs" element={<Docs />} />
+            <Route path="/about" element={<About />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>

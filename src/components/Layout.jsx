@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import {
   LayoutDashboard, ClipboardList, Factory, Wallet, ReceiptText, Users, Settings, ShieldCheck,
   Scissors, LogOut, Menu, Bell, ChevronDown, CreditCard, Package, BarChart3, UserCog, X, Search,
+  BookOpen, Info,
 } from 'lucide-react'
 import { useAuth } from '../auth'
 import { api, apiPost } from '../api'
@@ -24,6 +25,8 @@ const NAV = [
     { to: '/reports', label: 'Laporan', icon: BarChart3 },
   ] },
   { section: 'Sistem', items: [
+    { to: '/docs', label: 'Dokumentasi', icon: BookOpen },
+    { to: '/about', label: 'Tentang', icon: Info },
     { to: '/audit', label: 'Audit Aktivitas', icon: ShieldCheck, perm: 'audit.read' },
     { to: '/users', label: 'Pengguna', icon: UserCog, perm: 'user.read' },
     { to: '/settings', label: 'Pengaturan', icon: Settings },
