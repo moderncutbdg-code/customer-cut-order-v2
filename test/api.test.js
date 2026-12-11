@@ -297,6 +297,14 @@ test('nominal bebas seperti 250 diterima form dan tersimpan apa adanya', async (
   })
 })
 
+test('halaman layanan: pencarian, urutan, dan pilihan tampilan', async () => {
+  const text = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'src', 'pages', 'Services.jsx'), 'utf8')
+  assert.ok(text.includes('Cari layanan'), 'kolom pencarian layanan harus ada')
+  assert.ok(text.includes('Urutkan layanan'), 'pilihan urutan harus ada')
+  assert.ok(text.includes("changeView('table')") && text.includes("changeView('card')"), 'toggle kartu/tabel harus ada')
+  assert.ok(text.includes("price_desc") && text.includes("name_desc"), 'opsi urutan harga dan nama harus ada')
+})
+
 test('edit dan hapus pembayaran hanya untuk admin', async (t) => {
   // kasir punya izin payment.write/delete dari role, tetapi bukan admin
   const buat = await api('/users', {
