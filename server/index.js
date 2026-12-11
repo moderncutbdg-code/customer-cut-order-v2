@@ -19,6 +19,7 @@ app.get('/api/health', (req, res) => {
 
 app.use('/api/setup', require('./routes/setup'))
 app.use('/api/auth', require('./routes/auth'))
+app.use('/api/business', require('./routes/admin').publicRouter)
 app.use('/api/customers', authRequired, require('./routes/customers'))
 app.use('/api/services', authRequired, require('./routes/services'))
 const orders = require('./routes/orders')

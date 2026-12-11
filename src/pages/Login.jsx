@@ -3,11 +3,13 @@ import { useNavigate } from 'react-router-dom'
 import { Scissors, Eye, EyeOff, ShieldCheck, Sparkles, TrendingUp } from 'lucide-react'
 import { useAuth } from '../auth'
 import { api } from '../api'
+import { useBusiness, refreshBusiness } from '../business'
 import { Spinner } from '../components/ui'
 import ThemeToggle from '../components/ThemeToggle'
 
 export default function Login() {
   const { login } = useAuth()
+  const { name: businessName, logo: businessLogo } = useBusiness()
   const navigate = useNavigate()
   const [notInstalled, setNotInstalled] = useState(false)
   const [username, setUsername] = useState('')
@@ -28,6 +30,7 @@ export default function Login() {
     setBusy(true)
     try {
       await login(username, password)
+      refreshBusiness()
       navigate('/', { replace: true })
     } catch (err) {
       setError(err.message)
@@ -43,11 +46,17 @@ export default function Login() {
         <div className="absolute bottom-0 left-0 w-80 h-80 rounded-full bg-amber-400/10 blur-3xl" />
         <div className="absolute -bottom-24 right-16 w-96 h-96 rounded-full bg-brand-400/20 blur-3xl" />
         <div className="relative flex items-center gap-3">
-          <span className="w-10 h-10 rounded-xl bg-brand-600 flex items-center justify-center">
-            <Scissors size={20} />
-          </span>
+          {businessLogo ? (
+            <span className="w-10 h-10 rounded-xl bg-white flex items-center justify-center overflow-hidden shrink-0">
+              <img src={businessLogo} alt={businessName} className="w-full h-full object-contain" />
+            </span>
+          ) : (
+            <span className="w-10 h-10 rounded-xl bg-brand-600 flex items-center justify-center shrink-0">
+              <Scissors size={20} />
+            </span>
+          )}
           <div>
-            <p className="text-sm font-extrabold tracking-tight">LaserCut Manager</p>
+            <p className="text-sm font-extrabold tracking-tight">{businessName}</p>
             <p className="text-[11px] text-white/60">Manajemen customer & order</p>
           </div>
         </div>
@@ -83,11 +92,15 @@ export default function Login() {
         </div>
         <div className="w-full max-w-sm">
           <div className="lg:hidden flex items-center gap-2.5 mb-8 justify-center">
-            <span className="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center">
-              <Scissors size={20} />
-            </span>
+            {businessLogo ? (
+              <img src={businessLogo} alt={businessName} className="w-10 h-10 rounded-xl object-contain bg-white" />
+            ) : (
+              <span className="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center">
+                <Scissors size={20} />
+              </span>
+            )}
             <div>
-              <p className="text-sm font-extrabold text-ink-900">LaserCut Manager</p>
+              <p className="text-sm font-extrabold text-ink-900">{businessName}</p>
               <p className="text-[11px] text-ink-500">Manajemen customer & order</p>
             </div>
           </div>

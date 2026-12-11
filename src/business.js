@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api } from './api'
+import { api, getToken } from './api'
 
 const DEFAULT = { name: 'LaserCut Manager', logo: '', templates: {} }
 
@@ -14,7 +14,10 @@ function setCache(value) {
 
 export function refreshBusiness() {
   if (pending) return pending
-  pending = api('/settings')
+  const token = getToken()
+  const EMPTY_TEMPLATES = { wa_template_reminder: '', wa_template_ready: '', wa_template_general: '' }
+  // Belum login: endpoint publik cukup untuk nama + logo.
+  pending = (token ? api('/settings') : api('/business/settings').then((s) => ({ ...s, ...EMPTY_TEMPLATES })))
     .then((s) => {
       setCache({
         name: (s.business_name || '').trim() || 'LaserCut Manager',

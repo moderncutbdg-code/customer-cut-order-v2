@@ -136,6 +136,12 @@ router.get('/settings', (req, res) => {
   res.json(Object.fromEntries(rows.map((r) => [r.key, r.value])))
 })
 
+// Versi publik untuk halaman login: hanya nama dan logo usaha.
+const publicRouter = express.Router()
+publicRouter.get('/settings', (req, res) => {
+  const rows = db.prepare("SELECT key, value FROM settings WHERE key IN ('business_name', 'logo')").all()
+  res.json(Object.fromEntries(rows.map((r) => [r.key, r.value])))
+})
 router.put('/settings', requirePerm('settings.write'), (req, res) => {
   const allowed = SETTINGS_KEYS
   const before = Object.fromEntries(db.prepare('SELECT key, value FROM settings').all().map((r) => [r.key, r.value]))
@@ -317,4 +323,4 @@ router.post('/backup/:file/restore', requirePerm('backup.restore'), (req, res) =
   res.json({ ok: true, restored: file, safety, reauth: true })
 })
 
-module.exports = { router, ensureDailyBackup }
+module.exports = { router, publicRouter, ensureDailyBackup }

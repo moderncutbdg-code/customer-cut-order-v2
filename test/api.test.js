@@ -28,6 +28,14 @@ test('health dan penjaga autentikasi', async (t) => {
   assert.equal((await api('/orders', { token: 'token-palsu' })).status, 401)
 })
 
+test('halaman login: nama dan logo usaha tampil tanpa login', async () => {
+  const pub = await api('/business/settings')
+  assert.equal(pub.status, 200)
+  assert.ok('business_name' in pub.json)
+  assert.ok(!('wa_template_reminder' in pub.json), 'template WA tidak boleh bocor tanpa login')
+  assert.ok(!('monthly_target' in pub.json), 'target bulanan tidak boleh bocor tanpa login')
+})
+
 test('login: validasi input dan pesan error', async () => {
   const kosong = await api('/auth/login', { method: 'POST', body: {} })
   assert.equal(kosong.status, 400)
