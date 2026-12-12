@@ -79,7 +79,10 @@ router.get('/:id', (req, res) => {
     .all(row.id)
   const payments = db
     .prepare(`
-      SELECT p.*, o.order_no FROM payments p JOIN orders o ON o.id = p.order_id
+      SELECT p.id, p.code, p.batch_ref, p.order_id, p.customer_id, p.amount, p.method, p.reference,
+        p.status, p.notes, p.credit_used, p.overpay_credit, p.proof_name, p.proof_mime, p.paid_at, p.created_by, p.created_at,
+        (p.proof_data IS NOT NULL) AS has_proof, o.order_no
+      FROM payments p JOIN orders o ON o.id = p.order_id
       WHERE p.customer_id = ? ORDER BY p.paid_at DESC LIMIT 100
     `)
     .all(row.id)

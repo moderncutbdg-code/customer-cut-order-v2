@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { Image as ImageIcon } from 'lucide-react'
 import { api } from '../api'
 import { Modal, Spinner, useToast } from './ui'
 import { METHOD, PAYMENT_STATE, formatDate } from '../utils'
@@ -7,7 +8,7 @@ function toDateInput(value) {
   return value ? String(value).slice(0, 10) : ''
 }
 
-export default function PaymentEditModal({ payment, onClose, onSaved }) {
+export default function PaymentEditModal({ payment, onClose, onSaved, onViewProof }) {
   const toast = useToast()
   const [form, setForm] = useState({ amount: '', method: 'tunai', reference: '', status: 'ditolak', notes: '', paid_at: '' })
   const [busy, setBusy] = useState(false)
@@ -50,6 +51,16 @@ export default function PaymentEditModal({ payment, onClose, onSaved }) {
           <p className="text-xs text-ink-500">
             Order <b>{payment.order_no}</b> · {payment.customer_name} · {payment.status === 'ditolak' ? 'dibatalkan' : 'dibayar'} pada {formatDate(payment.paid_at)}
           </p>
+          {!!payment.has_proof && (
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+              <span className="flex items-center gap-2 text-xs text-ink-700">
+                <ImageIcon size={14} className="text-brand-600 shrink-0" /> Foto bukti pembayaran dilampirkan
+              </span>
+              <button type="button" className="btn-secondary btn-sm shrink-0" onClick={() => onViewProof?.(payment)}>
+                Lihat bukti
+              </button>
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="label">Jumlah dibayar</label>

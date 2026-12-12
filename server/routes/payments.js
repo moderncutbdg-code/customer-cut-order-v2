@@ -17,6 +17,11 @@ const upload = multer({
 const METHODS = ['tunai', 'transfer', 'qris']
 const PAY_STATUSES = ['diverifikasi', 'pending', 'ditolak']
 
+// Kolom pembayaran yang dikirim ke klien; proof_data (BLOB) hanya lewat /payments/:id/proof.
+const PAYMENT_FIELDS = 'id, code, batch_ref, order_id, customer_id, amount, method, reference, status, notes, credit_used, overpay_credit, proof_name, proof_mime, paid_at, created_by, created_at'
+const PAYMENT_FIELDS_P = PAYMENT_FIELDS.split(', ').map((c) => `p.${c}`).join(', ')
+const HAS_PROOF = '(p.proof_data IS NOT NULL) AS has_proof'
+
 function settingsMap() {
   const rows = db.prepare('SELECT key, value FROM settings').all()
   return Object.fromEntries(rows.map((r) => [r.key, r.value]))
@@ -72,7 +77,7 @@ router.get('/', (req, res) => {
   const lim = Math.min(Math.max(Number(limit) || 30, 1), 200)
   const off = (Math.max(Number(page) || 1, 1) - 1) * lim
   const rows = db
-    .prepare(`SELECT p.*, (p.proof_data IS NOT NULL) AS has_proof, o.order_no, c.name AS customer_name, u.name AS created_by_name ${base} ORDER BY p.paid_at DESC, p.id DESC LIMIT ? OFFSET ?`)
+    .prepare(`SELECT ${PAYMENT_FIELDS_P}, ${HAS_PROOF}, o.order_no, c.name AS customer_name, u.name AS created_by_name ${base} ORDER BY p.paid_at DESC, p.id DESC LIMIT ? OFFSET ?`)
     .all(...params, lim, off)
   res.json({ data: rows, total, verified_total: sum.verified, sum_total: sum.all_amount, page: Number(page) || 1, limit: lim })
 })
@@ -80,7 +85,7 @@ router.get('/', (req, res) => {
 router.get('/pending', (req, res) => {
   const rows = db
     .prepare(`
-      SELECT p.*, (p.proof_data IS NOT NULL) AS has_proof, p.proof_name, o.order_no, o.design, c.name AS customer_name
+      SELECT ${PAYMENT_FIELDS_P}, ${HAS_PROOF}, o.order_no, o.design, c.name AS customer_name
       FROM payments p JOIN orders o ON o.id = p.order_id JOIN customers c ON c.id = p.customer_id
       WHERE p.status = 'pending' ORDER BY p.paid_at DESC
     `)
@@ -107,7 +112,7 @@ function receiptPayload(payment) {
     order,
     totals: orderTotals(payment.order_id),
     batch: payment.batch_ref
-      ? db.prepare('SELECT * FROM payments WHERE batch_ref = ? ORDER BY id').all(payment.batch_ref)
+      ? db.prepare(`SELECT ${PAYMENT_FIELDS} FROM payments WHERE batch_ref = ? ORDER BY id`).all(payment.batch_ref)
       : [],
     settings: settingsMap(),
   }
@@ -115,7 +120,7 @@ function receiptPayload(payment) {
 
 router.get('/:id', (req, res) => {
   const p = db
-    .prepare(`SELECT p.*, (p.proof_data IS NOT NULL) AS has_proof, o.order_no, o.design, c.name AS customer_name, c.phone
+    .prepare(`SELECT ${PAYMENT_FIELDS_P}, ${HAS_PROOF}, o.order_no, o.design, c.name AS customer_name, c.phone
       FROM payments p JOIN orders o ON o.id = p.order_id JOIN customers c ON c.id = p.customer_id WHERE p.id = ?`)
     .get(req.params.id)
   if (!p) return res.status(404).json({ error: 'Pembayaran tidak ditemukan.' })
@@ -127,7 +132,7 @@ router.get('/:id/receipt', (req, res) => {
   if (id.startsWith('batch-')) {
     const ref = decodeURIComponent(id.slice(6))
     const items = db
-      .prepare(`SELECT p.*, o.order_no, o.design, c.name AS customer_name, c.phone, c.address
+      .prepare(`SELECT ${PAYMENT_FIELDS_P}, o.order_no, o.design, c.name AS customer_name, c.phone, c.address
         FROM payments p JOIN orders o ON o.id = p.order_id JOIN customers c ON c.id = p.customer_id
         WHERE p.batch_ref = ? ORDER BY p.id`)
       .all(ref)
@@ -146,7 +151,7 @@ router.get('/:id/receipt', (req, res) => {
       created_at: first.created_at,
     })
   }
-  const p = db.prepare('SELECT * FROM payments WHERE id = ?').get(id)
+  const p = db.prepare(`SELECT ${PAYMENT_FIELDS} FROM payments WHERE id = ?`).get(id)
   if (!p) return res.status(404).json({ error: 'Pembayaran tidak ditemukan.' })
   res.json(receiptPayload(p))
 })
@@ -212,7 +217,7 @@ router.post('/', requirePerm('payment.write'), upload.single('proof'), (req, res
     return paymentId
   })
   const paymentId = tx()
-  const row = db.prepare('SELECT * FROM payments WHERE id = ?').get(paymentId)
+  const row = db.prepare(`SELECT ${PAYMENT_FIELDS} FROM payments WHERE id = ?`).get(paymentId)
   const balanceAfter = balanceOf(order.customer_id)
   const detail = [
     `Pembayaran ${code} Rp ${applied.toLocaleString('id-ID')} untuk ${order.order_no}`,
@@ -336,7 +341,7 @@ router.patch('/:id/status', requirePerm('payment.write'), requireAdmin(), (req, 
   tx()
   db.prepare('UPDATE payments SET status = ? WHERE id = ?').run(status, p.id)
   logActivity(req.user, 'payment_status', 'payment', p.id, `Status pembayaran ${p.code}: ${p.status} → ${status}`, { status: p.status }, { status })
-  res.json(db.prepare('SELECT * FROM payments WHERE id = ?').get(p.id))
+  res.json(db.prepare(`SELECT ${PAYMENT_FIELDS_P}, ${HAS_PROOF} FROM payments p WHERE p.id = ?`).get(p.id))
 })
 
 router.put('/:id', requirePerm('payment.write'), requireAdmin(), (req, res) => {
@@ -374,7 +379,7 @@ router.put('/:id', requirePerm('payment.write'), requireAdmin(), (req, res) => {
     `).run(newAmount, method, String(reference || ''), status, String(notes || ''), paidAt, p.id)
   })
   tx()
-  const row = db.prepare('SELECT * FROM payments WHERE id = ?').get(p.id)
+  const row = db.prepare(`SELECT ${PAYMENT_FIELDS} FROM payments WHERE id = ?`).get(p.id)
   logActivity(req.user, 'update', 'payment', p.id,
     `Mengubah pembayaran ${p.code}: Rp ${p.amount.toLocaleString('id-ID')} (${p.status}) → Rp ${newAmount.toLocaleString('id-ID')} (${status})`,
     { amount: p.amount, method: p.method, reference: p.reference, status: p.status, notes: p.notes, paid_at: p.paid_at },

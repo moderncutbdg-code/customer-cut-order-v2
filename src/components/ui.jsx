@@ -37,10 +37,17 @@ export function Field({ label, children, hint, className = '' }) {
   )
 }
 
-export function Modal({ open, onClose, title, children, footer, size = 'md' }) {
+// Modal bisa bertumpuk (mis. bukti pembayaran di atas form edit): yang teratas
+// menangkap Escape, dan latar halaman baru dipulihkan saat modal terakhir ditutup.
+const modalStack = []
+
+export function Modal({ open, onClose, title, children, footer, size = 'md', level = 0 }) {
   useEffect(() => {
     if (!open) return
-    const onKey = (e) => e.key === 'Escape' && onClose?.()
+    const token = {}
+    modalStack.push(token)
+    const topMost = () => modalStack[modalStack.length - 1] === token
+    const onKey = (e) => { if (e.key === 'Escape' && topMost()) onClose?.() }
     document.addEventListener('keydown', onKey)
     document.body.style.overflow = 'hidden'
     const root = document.getElementById('root')
@@ -52,6 +59,9 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }) {
     if (page) page.style.visibility = 'hidden'
     return () => {
       document.removeEventListener('keydown', onKey)
+      const i = modalStack.indexOf(token)
+      if (i >= 0) modalStack.splice(i, 1)
+      if (modalStack.length > 0) return
       document.body.style.overflow = ''
       if (root) {
         root.removeAttribute('inert')
@@ -63,7 +73,7 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }) {
   if (!open) return null
   const sizes = { sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-3xl', xl: 'max-w-5xl' }
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-label={title}>
+    <div className={`fixed inset-0 flex items-end sm:items-center justify-center p-0 sm:p-4 ${level ? 'z-[60]' : 'z-50'}`} role="dialog" aria-modal="true" aria-label={title}>
       <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" onClick={onClose} />
       <div className={`relative w-full ${sizes[size]} bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl max-h-[92vh] flex flex-col`}>
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200">
@@ -73,7 +83,7 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }) {
           </button>
         </div>
         <div className="px-5 py-4 overflow-y-auto scrollbar-thin">{children}</div>
-        {footer && <div className="px-5 py-3.5 border-t border-slate-200 flex justify-end gap-2">{footer}</div>}
+        {footer && <div className="px-5 py-3.5 border-t border-slate-200 flex flex-wrap justify-end gap-2">{footer}</div>}
       </div>
     </div>,
     document.body,

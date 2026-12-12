@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Check, CreditCard, FileDown, Pencil, Printer, ReceiptText, Search, Trash2, X } from 'lucide-react'
+import { Check, CreditCard, FileDown, Image as ImageIcon, Pencil, Printer, ReceiptText, Search, Trash2, X } from 'lucide-react'
 import { api, downloadFile } from '../api'
 import { BadgeFor, ConfirmDialog, EmptyState, KpiCard, LoadingBlock, Modal, PageHeader, Pagination, useToast } from '../components/ui'
 import PaymentModal from '../components/PaymentModal'
 import PaymentEditModal from '../components/PaymentEditModal'
+import ProofModal from '../components/ProofModal'
 import { METHOD, PAYMENT_STATE, formatDate, formatDateTime, rupiah } from '../utils'
 import { useAuth } from '../auth'
 
@@ -84,15 +85,7 @@ export default function Payments() {
     }
   }
 
-  const openProof = async (paymentId) => {
-    try {
-      const token = localStorage.getItem('lasercut_token')
-      const res = await fetch(`/api/payments/${paymentId}/proof`, { headers: { Authorization: `Bearer ${token}` } })
-      if (!res.ok) throw new Error('Bukti tidak tersedia.')
-      const blob = await res.blob()
-      window.open(URL.createObjectURL(blob), '_blank')
-    } catch (e) { toast.error(e.message) }
-  }
+  const openProof = (payment) => setProof(payment)
 
   return (
     <div>
@@ -135,7 +128,7 @@ export default function Payments() {
                     <div className="flex items-center gap-2 flex-wrap">
                       <p className="font-semibold text-ink-900">{p.code}</p>
                       <BadgeFor map={PAYMENT_STATE} value={p.status} />
-                      {!!p.has_proof && <button onClick={() => openProof(p.id)} className="text-[11px] text-brand-700 hover:underline">Lihat bukti</button>}
+                      {!!p.has_proof && <button onClick={() => openProof(p)} className="text-[11px] text-brand-700 hover:underline">Lihat bukti</button>}
                     </div>
                     <p className="text-sm text-ink-700 mt-0.5">{p.customer_name} · <Link to={`/orders/${p.order_id}`} className="text-brand-700 hover:underline">{p.order_no}</Link></p>
                     <p className="text-[11px] text-ink-500">{formatDateTime(p.paid_at)} · {METHOD[p.method]} {p.reference ? `· ${p.reference}` : ''}</p>
@@ -209,8 +202,9 @@ export default function Payments() {
                         <td className="td">
                           <div className="flex items-center justify-end gap-1">
                             {!!p.has_proof && (
-                              <button className="p-1.5 rounded-lg text-ink-500 hover:bg-slate-100" title="Lihat bukti" onClick={() => openProof(p.id)}>
-                                <ReceiptText size={15} />
+                              <button className="p-1.5 rounded-lg text-ink-500 hover:bg-slate-100" title="Lihat bukti pembayaran"
+                                aria-label={`Lihat bukti pembayaran ${p.code}`} onClick={() => openProof(p)}>
+                                <ImageIcon size={15} />
                               </button>
                             )}
                             <Link to={`/receipts/${p.batch_ref && p.batch_ref.startsWith('BYR') ? `batch-${p.batch_ref}` : p.id}`} target="_blank"
@@ -252,7 +246,9 @@ export default function Payments() {
         title="Batalkan pembayaran?" confirmLabel="Batalkan"
         message={canceling ? `Pembayaran ${canceling.code} sebesar ${rupiah(canceling.amount)} akan ditandai dibatalkan. Jika sudah terverifikasi, sisa tagihan order dihitung ulang dan saldo yang dipakai/diperoleh dari pembayaran ini disesuaikan.` : ''} />
       <PaymentModal open={payOpen} onClose={() => setPayOpen(false)} onSaved={() => { load(); loadPending() }} />
-      <PaymentEditModal payment={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); loadPending() }} />
+      <PaymentEditModal payment={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); loadPending() }}
+        onViewProof={(p) => setProof(p)} />
+      <ProofModal payment={proof} onClose={() => setProof(null)} />
       <ConfirmDialog open={!!confirm} onClose={() => setConfirm(null)} onConfirm={removePayment} busy={busy}
         title="Hapus pembayaran?" confirmLabel="Hapus"
         message={confirm ? `Pembayaran ${confirm.code} sebesar ${rupiah(confirm.amount)} akan dihapus permanen dan sisa tagihan order dihitung ulang.` : ''} />

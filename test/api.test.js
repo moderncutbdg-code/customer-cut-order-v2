@@ -221,6 +221,45 @@ test('pembayaran dibatalkan: bisa diedit dan dihapus', async (t) => {
   })
 })
 
+test('bukti pembayaran: foto dikirim lewat endpoint, tidak ikut di daftar', async (t) => {
+  const c = await api('/customers', { method: 'POST', token, body: { name: 'QA Bukti', phone: '0814' } })
+  const order = (await api('/orders', { method: 'POST', token, body: { customer_id: c.json.id, items: [{ qty: 1, unit_price: 50000 }] } })).json
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
+
+  const fd = new FormData()
+  fd.append('order_id', String(order.id))
+  fd.append('amount', '20000')
+  fd.append('method', 'transfer')
+  fd.append('status', 'pending')
+  fd.append('proof', new Blob([png], { type: 'image/png' }), 'bukti-transfer.png')
+  const res = await fetch(`${srv.base}/payments`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd })
+  const created = await res.json()
+  assert.equal(res.status, 201)
+  assert.equal(created.has_proof, true)
+  assert.equal(created.proof_name, 'bukti-transfer.png')
+
+  await t.test('daftar dan detail pembayaran tidak membawa isi blob bukti', async () => {
+    const list = await api('/payments?limit=100', { token })
+    assert.equal(list.status, 200)
+    assert.ok(list.json.data.length > 0)
+    for (const row of list.json.data) assert.ok(!('proof_data' in row), 'isi bukti tidak boleh ikut daftar')
+    const detail = await api(`/payments/${created.id}`, { token })
+    assert.ok(!('proof_data' in detail.json))
+    assert.equal(detail.json.has_proof, 1)
+  })
+
+  await t.test('endpoint bukti mengirim gambar utuh dengan tipe yang benar', async () => {
+    const r = await fetch(`${srv.base}/payments/${created.id}/proof`, { headers: { Authorization: `Bearer ${token}` } })
+    assert.equal(r.status, 200)
+    assert.match(r.headers.get('content-type'), /image\/png/)
+    assert.deepEqual(Buffer.from(await r.arrayBuffer()), png)
+  })
+
+  await t.test('endpoint bukti butuh login', async () => {
+    assert.equal((await fetch(`${srv.base}/payments/${created.id}/proof`)).status, 401)
+  })
+})
+
 test('hak akses: viewer hanya boleh membaca', async () => {
   const uname = 'qaviewer' + Date.now().toString(36)
   const dibuat = await api('/users', { method: 'POST', token, body: { username: uname, password: 'viewer-123', name: 'QA Viewer', role: 'viewer' } })

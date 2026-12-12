@@ -7,6 +7,7 @@ import {
 import { api } from '../api'
 import { BadgeFor, ConfirmDialog, Field, LoadingBlock, PageHeader, Spinner, useToast } from '../components/ui'
 import PaymentModal from '../components/PaymentModal'
+import ProofModal from '../components/ProofModal'
 import { ORDER_STATUS, PAYMENT_STATUS, PAYMENT_STATE, PRIORITY, METHOD, formatDate, formatDateTime, num, rupiah, UNIT_LABEL, waLink, fillTemplate, DEFAULT_WA } from '../utils'
 import { useAuth } from '../auth'
 import { useBusiness } from '../business'
@@ -25,6 +26,7 @@ export default function OrderDetail() {
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [uploading, setUploading] = useState(false)
+  const [proof, setProof] = useState(null)
   const fileRef = useRef(null)
 
   const load = async () => {
@@ -101,17 +103,7 @@ export default function OrderDetail() {
     }
   }
 
-  const openProof = async (paymentId) => {
-    try {
-      const token = localStorage.getItem('lasercut_token')
-      const res = await fetch(`/api/payments/${paymentId}/proof`, { headers: { Authorization: `Bearer ${token}` } })
-      if (!res.ok) throw new Error('Bukti pembayaran tidak tersedia.')
-      const blob = await res.blob()
-      window.open(URL.createObjectURL(blob), '_blank')
-    } catch (e) {
-      toast.error(e.message)
-    }
-  }
+  const openProof = (payment) => setProof(payment)
 
   const removeAttachment = async (attId) => {
     try {
@@ -297,7 +289,10 @@ export default function OrderDetail() {
                       <td className="td text-right font-semibold tabular-nums">{rupiah(p.amount)}</td>
                       <td className="td text-right">
                         <Link to={`/receipts/${p.id}`} target="_blank" className="text-brand-700 hover:underline text-xs">Kuitansi</Link>
-                        {p.has_proof && <button className="text-xs text-ink-500 ml-2 hover:underline" onClick={() => openProof(p.id)}>Bukti</button>}
+                        {p.has_proof && (
+                          <button className="text-xs text-ink-500 ml-2 hover:underline" aria-label={`Lihat bukti pembayaran ${p.code}`}
+                            onClick={() => openProof(p)}>Bukti</button>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -417,6 +412,7 @@ export default function OrderDetail() {
       </div>
 
       <PaymentModal open={payOpen} onClose={() => setPayOpen(false)} order={order} onSaved={load} />
+      <ProofModal payment={proof} onClose={() => setProof(null)} />
       <ConfirmDialog open={cancelOpen} onClose={() => setCancelOpen(false)} onConfirm={() => changeStatus('dibatalkan')}
         title="Batalkan order?" confirmLabel="Batalkan order" busy={busy}
         message={`Order ${order.order_no} akan ditandai dibatalkan. Pembayaran yang sudah masuk tidak dapat dibatalkan oleh aksi ini.`} />
