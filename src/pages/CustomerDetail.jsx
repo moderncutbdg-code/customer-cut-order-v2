@@ -84,7 +84,7 @@ export default function CustomerDetail() {
 
   useEffect(() => { load() }, [id])
 
-  if (!data) return <LoadingBlock />
+  if (!data) return <LoadingBlock variant="detail" />
 
   const totalValue = data.orders.filter((o) => o.status !== 'dibatalkan').reduce((s, o) => s + (o.total || 0), 0)
   const unpaidCount = data.orders.filter((o) => o.paid < o.total && o.status !== 'dibatalkan').length

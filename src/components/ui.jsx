@@ -224,10 +224,190 @@ export function useToast() {
   return useContext(ToastContext)
 }
 
-export function LoadingBlock({ label = 'Memuat data…' }) {
+export function Skeleton({ className = '' }) {
+  return <span aria-hidden="true" className={`skeleton ${className}`} />
+}
+
+function SkeletonKpiGrid({ count = 4 }) {
   return (
-    <div className="flex items-center justify-center gap-2 py-16 text-ink-500 text-sm">
-      <Spinner className="text-brand-600" /> {label}
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+      {Array.from({ length: count }).map((_, i) => (
+        <div key={i} className="card p-4">
+          <div className="flex items-start justify-between gap-2">
+            <Skeleton className="h-3 w-20" />
+            <Skeleton className="h-8 w-8 rounded-xl" />
+          </div>
+          <Skeleton className="h-6 w-28 mt-3" />
+          <Skeleton className="h-3 w-16 mt-2" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function SkeletonTable({ rows = 6 }) {
+  return (
+    <div className="card overflow-hidden">
+      <div className="p-3 sm:p-4 flex flex-col sm:flex-row gap-2 border-b border-slate-200/70">
+        <Skeleton className="h-9 flex-1 rounded-xl" />
+        <Skeleton className="h-9 w-full sm:w-36 rounded-xl" />
+        <Skeleton className="h-9 w-full sm:w-28 rounded-xl" />
+      </div>
+      <div className="hidden sm:flex items-center gap-4 px-4 py-3 bg-slate-50/70">
+        <Skeleton className="h-3 w-1/4" />
+        <Skeleton className="h-3 w-1/5" />
+        <Skeleton className="h-3 w-1/5" />
+        <Skeleton className="h-3 w-1/6" />
+      </div>
+      <div className="divide-y divide-slate-200/70">
+        {Array.from({ length: rows }).map((_, i) => (
+          <div key={i} className="flex items-center gap-3 px-4 py-3.5 odd:bg-slate-50/40">
+            <Skeleton className="h-9 w-9 rounded-full shrink-0" />
+            <div className="flex-1 min-w-0 space-y-1.5">
+              <Skeleton className="h-3.5 w-2/5" />
+              <Skeleton className="h-3 w-1/4 sm:hidden" />
+            </div>
+            <Skeleton className="hidden sm:block h-3.5 w-20" />
+            <Skeleton className="hidden md:block h-3.5 w-24" />
+            <Skeleton className="h-5 w-16 rounded-full" />
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function SkeletonCards({ count = 6 }) {
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+      {Array.from({ length: count }).map((_, i) => (
+        <div key={i} className="card p-4 space-y-3">
+          <div className="flex items-start justify-between gap-2">
+            <Skeleton className="h-4 w-1/2" />
+            <Skeleton className="h-5 w-16 rounded-full" />
+          </div>
+          <Skeleton className="h-3 w-3/4" />
+          <Skeleton className="h-7 w-28" />
+          <div className="flex gap-2 pt-1">
+            <Skeleton className="h-8 w-16 rounded-lg" />
+            <Skeleton className="h-8 w-16 rounded-lg" />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function SkeletonDetail() {
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="space-y-2">
+          <Skeleton className="h-3 w-24" />
+          <Skeleton className="h-6 w-56 max-w-full" />
+          <Skeleton className="h-3 w-40" />
+        </div>
+        <div className="flex gap-2">
+          <Skeleton className="h-9 w-24 rounded-xl" />
+          <Skeleton className="h-9 w-28 rounded-xl" />
+        </div>
+      </div>
+      <SkeletonKpiGrid count={3} />
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div className="card p-4 lg:col-span-2 space-y-3">
+          <Skeleton className="h-4 w-32" />
+          {Array.from({ length: 5 }).map((_, i) => (
+            <div key={i} className="flex items-center justify-between gap-4 py-1.5">
+              <Skeleton className="h-3.5 w-1/3" />
+              <Skeleton className="h-3.5 w-1/4" />
+            </div>
+          ))}
+        </div>
+        <div className="card p-4 space-y-3">
+          <Skeleton className="h-4 w-24" />
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="space-y-1.5">
+              <Skeleton className="h-3 w-1/2" />
+              <Skeleton className="h-3.5 w-3/4" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function SkeletonForm() {
+  return (
+    <div className="space-y-4">
+      <div className="space-y-2">
+        <Skeleton className="h-6 w-48 max-w-full" />
+        <Skeleton className="h-3 w-64 max-w-full" />
+      </div>
+      {[0, 1].map((s) => (
+        <div key={s} className="card p-4 space-y-4">
+          <Skeleton className="h-4 w-32" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {Array.from({ length: s === 0 ? 4 : 2 }).map((_, i) => (
+              <div key={i} className="space-y-1.5">
+                <Skeleton className="h-3 w-24" />
+                <Skeleton className="h-10 w-full rounded-xl" />
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+      <div className="flex justify-end gap-2">
+        <Skeleton className="h-9 w-20 rounded-xl" />
+        <Skeleton className="h-9 w-28 rounded-xl" />
+      </div>
+    </div>
+  )
+}
+
+export function LoadingBlock({ label = 'Memuat data…', variant = 'page', rows = 6 }) {
+  const content = {
+    page: (
+      <div className="space-y-4">
+        <div className="space-y-2">
+          <Skeleton className="h-6 w-44 max-w-full" />
+          <Skeleton className="h-3.5 w-64 max-w-full" />
+        </div>
+        <SkeletonKpiGrid />
+        <div className="card p-4 space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <Skeleton className="h-4 w-32" />
+            <Skeleton className="h-8 w-24 rounded-lg" />
+          </div>
+          {Array.from({ length: rows }).map((_, i) => (
+            <div key={i} className="flex items-center gap-3 py-1">
+              <Skeleton className="h-8 w-8 rounded-full shrink-0" />
+              <Skeleton className="h-3.5 flex-1" />
+              <Skeleton className="h-3.5 w-16" />
+            </div>
+          ))}
+        </div>
+      </div>
+    ),
+    table: <SkeletonTable rows={rows} />,
+    cards: <SkeletonCards />,
+    detail: <SkeletonDetail />,
+    form: <SkeletonForm />,
+    compact: (
+      <div className="card p-4 space-y-3">
+        {Array.from({ length: rows }).map((_, i) => (
+          <div key={i} className="flex items-center justify-between gap-4">
+            <Skeleton className="h-3.5 w-1/3" />
+            <Skeleton className="h-3.5 w-1/4" />
+          </div>
+        ))}
+      </div>
+    ),
+  }[variant] || null
+  return (
+    <div role="status" aria-busy="true" aria-live="polite">
+      <span className="sr-only">{label}</span>
+      {content}
     </div>
   )
 }

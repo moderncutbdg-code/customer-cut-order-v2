@@ -92,7 +92,7 @@ export default function Production() {
             </div>
           </div>
 
-          {!work ? <LoadingBlock /> : work.length === 0 ? (
+          {!work ? <LoadingBlock variant="cards" /> : work.length === 0 ? (
             <div className="card"><EmptyState title="Tidak ada order pada tanggal ini" description="Order masuk jadwal bila tanggal produksi, tenggat, atau tanggal order dibuat sama dengan tanggal yang dipilih. Coba pilih tanggal lain." /></div>
           ) : (
             <div className="grid md:grid-cols-2 gap-3">
@@ -160,7 +160,7 @@ export default function Production() {
         </>
       )}
 
-      {tab === 'performance' && !perf && <LoadingBlock />}
+      {tab === 'performance' && !perf && <LoadingBlock variant="page" />}
       {tab === 'performance' && perf && (
         <div className="space-y-4">
           <div className="card p-3 sm:p-4 flex flex-col sm:flex-row gap-2 sm:items-center">

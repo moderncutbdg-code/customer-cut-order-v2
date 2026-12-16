@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { Scissors, Store, ShieldCheck, Sparkles, Check, ArrowRight, ArrowLeft, CircleCheck } from 'lucide-react'
 import { api, setToken } from '../api'
 import { useAuth } from '../auth'
-import { useToast } from '../components/ui'
+import { LoadingBlock, useToast } from '../components/ui'
 import ThemeToggle from '../components/ThemeToggle'
 
 const STEPS = ['Profil usaha', 'Akun admin', 'Opsi awal']
@@ -105,8 +105,10 @@ export default function Setup() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <p className="text-sm text-ink-500">Memeriksa status instalasi…</p>
+      <div className="min-h-screen flex items-center justify-center p-4">
+        <div className="w-full max-w-2xl">
+          <LoadingBlock variant="form" label="Memeriksa status instalasi…" />
+        </div>
       </div>
     )
   }

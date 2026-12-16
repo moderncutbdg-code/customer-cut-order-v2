@@ -159,7 +159,7 @@ export default function Settings() {
         ))}
       </div>
 
-      {tab === 'profile' && (!form ? <LoadingBlock /> : (
+      {tab === 'profile' && (!form ? <LoadingBlock variant="form" /> : (
         <form onSubmit={saveProfile} className="grid lg:grid-cols-3 gap-4">
           <div className="lg:col-span-2 card p-5 space-y-4">
             <h2 className="font-bold text-ink-900">Profil usaha</h2>
@@ -223,7 +223,7 @@ export default function Settings() {
         </form>
       ))}
 
-      {tab === 'wa' && (!form ? <LoadingBlock /> : (
+      {tab === 'wa' && (!form ? <LoadingBlock variant="form" /> : (
         <form onSubmit={saveProfile} className="card p-5 space-y-4 max-w-3xl">
           <div>
             <h2 className="font-bold text-ink-900 flex items-center gap-2"><MessageCircle size={17} /> Template pesan WhatsApp</h2>
@@ -276,7 +276,7 @@ export default function Settings() {
               <h2 className="font-bold text-ink-900">Riwayat login</h2>
               <p className="text-xs text-ink-500">Catatan hanya-baca. {user?.role === 'admin' ? 'Menampilkan aktivitas semua pengguna.' : 'Menampilkan aktivitas Anda sendiri.'}</p>
             </div>
-            {!loginLogs ? <LoadingBlock /> : loginLogs.length === 0 ? (
+            {!loginLogs ? <LoadingBlock variant="table" /> : loginLogs.length === 0 ? (
               <p className="p-6 text-sm text-ink-500">Belum ada riwayat login.</p>
             ) : (
               <div className="divide-y divide-slate-100">
@@ -348,7 +348,7 @@ export default function Settings() {
           </div>
 
           <div className="card overflow-hidden">
-            {!backups ? <LoadingBlock /> : backups.length === 0 ? (
+            {!backups ? <LoadingBlock variant="table" rows={4} /> : backups.length === 0 ? (
               <p className="p-6 text-sm text-ink-500">Belum ada backup.</p>
             ) : (
               <div className="divide-y divide-slate-100">

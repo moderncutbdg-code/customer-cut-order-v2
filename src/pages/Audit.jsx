@@ -66,7 +66,7 @@ export default function Audit() {
           <input type="date" className="input" aria-label="Sampai tanggal" value={filters.to} onChange={(e) => { setPage(1); setFilters({ ...filters, to: e.target.value }) }} />
         </div>
 
-        {!data ? <LoadingBlock /> : (
+        {!data ? <LoadingBlock variant="table" /> : (
           <>
             <div className="table-wrap">
               <table className="w-full min-w-[700px]">

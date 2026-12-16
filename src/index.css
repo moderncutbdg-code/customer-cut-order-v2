@@ -153,6 +153,26 @@
   .card {
     @apply bg-white/90 backdrop-blur-sm rounded-2xl shadow-card border border-slate-200/70;
   }
+  .skeleton {
+    @apply block rounded-lg bg-slate-200/80;
+    background-image: linear-gradient(90deg, transparent 0%, rgb(var(--c-white) / 0.55) 50%, transparent 100%);
+    background-size: 200% 100%;
+    animation: skeleton-shimmer 1.4s ease-in-out infinite;
+  }
+  .dark .skeleton {
+    @apply bg-slate-200/60;
+    background-image: linear-gradient(90deg, transparent 0%, rgb(255 255 255 / 0.08) 50%, transparent 100%);
+  }
+  @keyframes skeleton-shimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .skeleton {
+      animation: none;
+      background-image: none;
+    }
+  }
   .btn {
     @apply inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition-all duration-150
       focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1

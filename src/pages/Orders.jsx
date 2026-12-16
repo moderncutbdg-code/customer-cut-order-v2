@@ -160,24 +160,24 @@ export default function Orders() {
         )}
 
         {loading ? (
-          <LoadingBlock />
+          <LoadingBlock variant="table" rows={8} />
         ) : rows && rows.length === 0 ? (
           <EmptyState title="Tidak ada order" description="Coba ubah filter atau buat order baru."
             action={can('order.write') && <Link to="/orders/new" className="btn-primary"><Plus size={16} /> Order baru</Link>} />
         ) : (
           <>
             <div className="table-wrap">
-              <table className="w-full min-w-[720px]">
+              <table className="w-full sm:min-w-[720px]">
                 <thead className="bg-slate-50/80 border-b border-slate-100">
                   <tr>
                     <th className="th cursor-pointer" onClick={() => toggleSort('order_no')}>Order</th>
                     <th className="th">Customer</th>
                     <th className="th hidden md:table-cell">Desain</th>
-                    <th className="th cursor-pointer" onClick={() => toggleSort('deadline')}>Deadline</th>
+                    <th className="th hidden sm:table-cell cursor-pointer" onClick={() => toggleSort('deadline')}>Deadline</th>
                     <th className="th">Produksi</th>
-                    <th className="th">Bayar</th>
+                    <th className="th hidden sm:table-cell">Bayar</th>
                     <th className="th text-right cursor-pointer" onClick={() => toggleSort('total')}>Total / sisa</th>
-                    <th className="th w-8"><span className="sr-only">Aksi</span></th>
+                    <th className="th hidden sm:table-cell w-8"><span className="sr-only">Aksi</span></th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -198,19 +198,19 @@ export default function Orders() {
                         <p className="truncate max-w-[160px]">{o.design || '—'}</p>
                         <p className="text-[11px] text-ink-500">{o.material}</p>
                       </td>
-                      <td className="td whitespace-nowrap">
+                      <td className="td hidden sm:table-cell whitespace-nowrap">
                         <span className={o.status !== 'selesai' && o.deadline && o.deadline.slice(0, 10) < todayISO() ? 'text-rose-600 font-semibold' : ''}>
                           {formatDate(o.deadline)}
                         </span>
                       </td>
                       <td className="td"><BadgeFor map={ORDER_STATUS} value={o.status} /></td>
-                      <td className="td"><BadgeFor map={PAYMENT_STATUS} value={o.payment_status} /></td>
+                      <td className="td hidden sm:table-cell"><BadgeFor map={PAYMENT_STATUS} value={o.payment_status} /></td>
                       <td className="td text-right">
                         <p className="font-semibold tabular-nums">{rupiah(o.total)}</p>
                         {o.balance > 0 && <p className="text-[11px] text-rose-600">sisa {rupiah(o.balance)}</p>}
                         {o.balance === 0 && o.total > 0 && <p className="text-[11px] text-emerald-700">lunas</p>}
                       </td>
-                      <td className="td">
+                      <td className="td hidden sm:table-cell">
                         {o.customer_phone ? (
                           <a href={waLink(o.customer_phone, `Halo ${o.customer_name}, kami dari LaserCut Studio mengenai order ${o.order_no}.`)}
                             target="_blank" rel="noreferrer" title="Chat WhatsApp"

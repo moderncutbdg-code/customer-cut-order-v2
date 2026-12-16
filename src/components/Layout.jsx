@@ -104,20 +104,20 @@ function MobileTabBar() {
   })
   if (!user || !items.length) return null
   return (
-    <nav aria-label="Navigasi utama" className="no-print lg:hidden fixed bottom-0 inset-x-0 z-20 bg-white/95 backdrop-blur border-t border-slate-200 pb-[env(safe-area-inset-bottom)]">
-      <div className="grid grid-cols-5">
+    <nav aria-label="Navigasi utama" className="no-print lg:hidden bg-white/95 backdrop-blur border-b border-slate-200">
+      <div className="flex overflow-x-auto">
         {items.map((it) => (
           <NavLink
             key={it.to}
             to={it.to}
             end={it.end}
             className={({ isActive }) =>
-              `flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium transition ${
-                isActive ? 'text-brand-700' : 'text-ink-600'
+              `flex flex-1 min-w-[72px] items-center justify-center gap-1.5 px-2 py-2.5 text-xs font-medium whitespace-nowrap transition ${
+                isActive ? 'text-brand-700 border-b-2 border-brand-600' : 'text-ink-600'
               }`
             }
           >
-            <it.icon size={18} />
+            <it.icon size={16} />
             {it.label}
           </NavLink>
         ))}
@@ -283,11 +283,11 @@ export default function Layout() {
           </div>
         </header>
 
+        {!drawer && <MobileTabBar />}
         <main data-page className="p-4 sm:p-6 pb-24 lg:pb-8 max-w-[1400px] mx-auto overflow-x-hidden">
           <Outlet />
         </main>
       </div>
-      <MobileTabBar />
     </div>
   )
 }

@@ -27,7 +27,7 @@ export default function Dashboard() {
   useEffect(() => { load() }, [])
 
   if (error) return <div className="card p-6 text-sm text-rose-600">{error}</div>
-  if (!data) return <LoadingBlock />
+  if (!data) return <LoadingBlock variant="page" rows={5} />
 
   const { stats, series, aging, overdue, recentOrders, topCustomers, warnings, pendingPayments, monthly_target } = data
   const warningCount =

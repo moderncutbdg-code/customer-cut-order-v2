@@ -37,7 +37,7 @@ export default function About() {
   return (
     <div>
       <PageHeader title="Tentang" icon={Info} description={businessName} />
-      {content === null ? <LoadingBlock /> : (
+      {content === null ? <LoadingBlock variant="page" rows={3} /> : (
         <div className="max-w-3xl space-y-4">
           <div className="card p-5">
             <p className="whitespace-pre-wrap text-sm text-ink-700 leading-relaxed">

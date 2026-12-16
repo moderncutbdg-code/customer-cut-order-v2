@@ -103,7 +103,7 @@ export default function Receipt() {
   }, [id])
 
   if (error) return <div className="p-8 text-center text-rose-600">{error}</div>
-  if (!data) return <div className="min-h-screen flex items-center justify-center"><LoadingBlock /></div>
+  if (!data) return <div className="min-h-screen flex items-center justify-center p-4"><div className="w-full max-w-lg"><LoadingBlock variant="compact" rows={7} /></div></div>
 
   return (
     <div className="min-h-screen bg-slate-200 py-6 px-3">

@@ -103,7 +103,7 @@ export default function Reports() {
         </div>
       </div>
 
-      {loading || !data ? <LoadingBlock /> : (
+      {loading || !data ? <LoadingBlock variant="page" /> : (
         <>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
             <KpiCard label="Pendapatan" value={rupiah(data.revenue)} icon={TrendingUp} tone="green"

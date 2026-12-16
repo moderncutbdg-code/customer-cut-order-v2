@@ -127,7 +127,7 @@ export default function Customers() {
           </label>
         </div>
 
-        {!rows ? <LoadingBlock /> : rows.length === 0 ? (
+        {!rows ? <LoadingBlock variant="table" /> : rows.length === 0 ? (
           <EmptyState title="Customer tidak ditemukan" description="Coba kata kunci lain atau tambahkan customer baru."
             action={can('customer.write') && <button className="btn-primary" onClick={() => setModal({ open: true, customer: null })}>
               <Plus size={16} /> Customer baru</button>} />

@@ -92,7 +92,7 @@ export default function Expenses() {
           <input className="input" aria-label="Cari keterangan pengeluaran" placeholder="Cari keterangan…" value={filters.q} onChange={(e) => setFilters({ ...filters, q: e.target.value })} />
         </div>
 
-        {!rows ? <LoadingBlock /> : rows.length === 0 ? <EmptyState title="Belum ada pengeluaran" /> : (
+        {!rows ? <LoadingBlock variant="table" /> : rows.length === 0 ? <EmptyState title="Belum ada pengeluaran" /> : (
           <div className="table-wrap">
             <table className="w-full min-w-[620px]">
               <thead className="bg-slate-50/80 border-b border-slate-100">

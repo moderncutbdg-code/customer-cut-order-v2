@@ -118,7 +118,7 @@ export default function Payments() {
 
       {tab === 'review' ? (
         <div className="card">
-          {!pending ? <LoadingBlock /> : pending.length === 0 ? (
+          {!pending ? <LoadingBlock variant="cards" /> : pending.length === 0 ? (
             <EmptyState title="Tidak ada pembayaran yang perlu ditinjau" description="Semua bukti transfer sudah diverifikasi." />
           ) : (
             <div className="divide-y divide-slate-100">
@@ -169,7 +169,7 @@ export default function Payments() {
             </div>
           </div>
 
-          {!rows ? <LoadingBlock /> : rows.length === 0 ? <EmptyState title="Belum ada pembayaran pada filter ini" /> : (
+          {!rows ? <LoadingBlock variant="table" /> : rows.length === 0 ? <EmptyState title="Belum ada pembayaran pada filter ini" /> : (
             <>
               <div className="table-wrap">
                 <table className="w-full min-w-[780px]">

@@ -118,7 +118,7 @@ export default function OrderForm() {
     }
   }
 
-  if (loading) return <LoadingBlock />
+  if (loading) return <LoadingBlock variant="form" />
 
   return (
     <form onSubmit={submit}>

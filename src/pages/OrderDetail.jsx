@@ -126,7 +126,7 @@ export default function OrderDetail() {
     }
   }
 
-  if (!order) return <LoadingBlock />
+  if (!order) return <LoadingBlock variant="detail" />
 
   const templates = biz.templates || {}
   const waTemplate = order.status === 'selesai'

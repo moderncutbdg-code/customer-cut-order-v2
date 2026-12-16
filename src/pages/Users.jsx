@@ -81,7 +81,7 @@ export default function Users() {
         actions={can('user.write') && <button className="btn-primary" onClick={() => open(null)}><Plus size={16} /> Pengguna baru</button>} />
 
       <div className="card overflow-hidden">
-        {!rows ? <LoadingBlock /> : (
+        {!rows ? <LoadingBlock variant="table" /> : (
           <div className="table-wrap">
             <table className="w-full min-w-[620px]">
               <thead className="bg-slate-50/80 border-b border-slate-100">

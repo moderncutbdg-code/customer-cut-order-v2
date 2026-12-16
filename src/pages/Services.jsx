@@ -75,7 +75,7 @@ export default function Services() {
       <PageHeader title="Layanan" subtitle="Daftar jasa potong laser dan harga satuan default."
         actions={can('service.write') && <button className="btn-primary" onClick={() => openModal(null)}><Plus size={16} /> Layanan baru</button>} />
 
-      {!rows ? <LoadingBlock /> : rows.length === 0 ? (
+      {!rows ? <LoadingBlock variant="table" /> : rows.length === 0 ? (
         <div className="card"><EmptyState title="Belum ada layanan" /></div>
       ) : (
         <>
