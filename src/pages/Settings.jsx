@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Building2, Download, HardDriveDownload, KeyRound, ImagePlus, LogOut, MessageCircle, RotateCcw, Save, Shield, Trash2, Upload } from 'lucide-react'
+import { Building2, Download, HardDriveDownload, KeyRound, ImagePlus, LogOut, MessageCircle, RotateCcw, Save, Send, Shield, Trash2, Upload } from 'lucide-react'
 import { api, downloadFile, setToken } from '../api'
 import { ConfirmDialog, Field, LoadingBlock, Modal, PageHeader, Spinner, useToast } from '../components/ui'
 import { formatDateTime } from '../utils'
@@ -32,6 +32,18 @@ export default function Settings() {
   const [restoreBusy, setRestoreBusy] = useState(false)
   const [loginLogs, setLoginLogs] = useState(null)
   const [sessionsBusy, setSessionsBusy] = useState(false)
+  const [telegramTesting, setTelegramTesting] = useState(false)
+
+  const testTelegram = async () => {
+    setTelegramTesting(true)
+    try {
+      await api('/settings/telegram/test', {
+        method: 'POST',
+        body: { token: form.telegram_bot_token, chat_id: form.telegram_chat_id },
+      })
+      toast.success('Pesan tes terkirim ke Telegram.')
+    } catch (err) { toast.error(err.message) } finally { setTelegramTesting(false) }
+  }
 
   const loadSettings = async () => {
     try {
@@ -44,6 +56,9 @@ export default function Settings() {
         wa_template_reminder: s.wa_template_reminder ?? DEFAULT_WA.wa_template_reminder,
         wa_template_ready: s.wa_template_ready ?? DEFAULT_WA.wa_template_ready,
         wa_template_general: s.wa_template_general ?? DEFAULT_WA.wa_template_general,
+        telegram_enabled: s.telegram_enabled === '1',
+        telegram_bot_token: s.telegram_bot_token || '',
+        telegram_chat_id: s.telegram_chat_id || '',
       })
     } catch (e) { toast.error(e.message) }
   }
@@ -151,7 +166,7 @@ export default function Settings() {
       <PageHeader title="Pengaturan" subtitle="Profil usaha, keamanan akun, dan pencadangan data." />
 
       <div className="flex gap-1 mb-4 bg-white p-1 rounded-xl border border-slate-200 w-fit">
-        {[['profile', 'Profil usaha', Building2], ['account', 'Akun & password', KeyRound], ['wa', 'Template WhatsApp', MessageCircle], ['backup', 'Backup data', HardDriveDownload], ['security', 'Keamanan', Shield]].map(([k, label, Icon]) => (
+        {[['profile', 'Profil usaha', Building2], ['account', 'Akun & password', KeyRound], ['wa', 'Template WhatsApp', MessageCircle], ['telegram', 'Notifikasi Telegram', Send], ['backup', 'Backup data', HardDriveDownload], ['security', 'Keamanan', Shield]].map(([k, label, Icon]) => (
           <button key={k} onClick={() => setTab(k)} aria-label={label} title={label}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold ${tab === k ? 'tab-active' : 'text-ink-700 hover:bg-slate-50'}`}>
             <Icon size={14} /> <span className="hidden sm:inline">{label}</span>
@@ -253,6 +268,54 @@ export default function Settings() {
               </button>
               <button type="submit" className="btn-primary" disabled={saving}>
                 {saving ? <Spinner size={16} /> : <Save size={16} />} Simpan template
+              </button>
+            </div>
+          )}
+        </form>
+      ))}
+
+      {tab === 'telegram' && (!form ? <LoadingBlock variant="form" /> : (
+        <form onSubmit={saveProfile} className="card p-5 space-y-4 max-w-3xl">
+          <div>
+            <h2 className="font-bold text-ink-900 flex items-center gap-2"><Send size={17} /> Notifikasi Telegram</h2>
+            <p className="text-sm text-ink-500 mt-1">
+              Admin dapat menerima notifikasi order dan pembayaran langsung ke chat atau grup Telegram.
+              Buat bot lewat <a className="text-brand-700 underline" href="https://t.me/BotFather" target="_blank" rel="noreferrer">@BotFather</a>,
+              salin token bot, lalu kirim pesan ke bot dan gunakan Chat ID chat/grup tujuan.
+            </p>
+          </div>
+          <label className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3 cursor-pointer">
+            <input type="checkbox" className="mt-0.5 accent-brand-600" checked={Boolean(form.telegram_enabled)} disabled={!writable}
+              onChange={(e) => setForm({ ...form, telegram_enabled: e.target.checked })} />
+            <span>
+              <span className="block text-sm font-semibold text-ink-900">Aktifkan notifikasi Telegram</span>
+              <span className="block text-xs text-ink-500">Jika aktif, setiap notifikasi baru di aplikasi juga dikirim ke Telegram.</span>
+            </span>
+          </label>
+          <Field label="Token bot Telegram">
+            <input className="input font-mono text-sm" value={form.telegram_bot_token} disabled={!writable}
+              placeholder="123456789:AAF..." autoComplete="off" spellCheck={false}
+              onChange={(e) => setForm({ ...form, telegram_bot_token: e.target.value })} />
+          </Field>
+          <Field label="Chat ID tujuan">
+            <input className="input font-mono text-sm" value={form.telegram_chat_id} disabled={!writable}
+              placeholder="-1001234567890 atau @namachannel" autoComplete="off" spellCheck={false}
+              onChange={(e) => setForm({ ...form, telegram_chat_id: e.target.value })} />
+          </Field>
+          <p className="text-xs text-ink-500">
+            Status: {form.telegram_enabled && form.telegram_bot_token && form.telegram_chat_id
+              ? 'aktif dan siap mengirim'
+              : form.telegram_bot_token || form.telegram_chat_id ? 'tersimpan, belum aktif lengkap' : 'belum diatur'}.
+            Gunakan tombol tes untuk memastikan token dan Chat ID benar.
+          </p>
+          {writable && (
+            <div className="flex flex-wrap justify-end gap-2">
+              <button type="button" className="btn-secondary" disabled={telegramTesting || !form.telegram_bot_token || !form.telegram_chat_id}
+                onClick={testTelegram}>
+                {telegramTesting ? <Spinner size={16} /> : <Send size={16} />} Kirim tes
+              </button>
+              <button type="submit" className="btn-primary" disabled={saving}>
+                {saving ? <Spinner size={16} /> : <Save size={16} />} Simpan pengaturan
               </button>
             </div>
           )}

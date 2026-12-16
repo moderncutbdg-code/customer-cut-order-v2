@@ -6,6 +6,7 @@ const Database = require('better-sqlite3')
 const db = require('../db')
 const { requirePerm, ROLE_LABELS, ALL_PERMS, PERM_LABELS } = require('../auth')
 const { logActivity } = require('../helpers')
+const telegram = require('../telegram')
 
 const router = express.Router()
 const ROLES = ['admin', 'supervisor', 'kasir', 'operator', 'viewer', 'staff']
@@ -129,11 +130,18 @@ router.all('/audit', (req, res) => res.status(405).json({ error: 'Audit aktivita
 const SETTINGS_KEYS = [
   'business_name', 'business_address', 'business_phone', 'business_email', 'receipt_footer',
   'logo', 'monthly_target', 'wa_template_reminder', 'wa_template_ready', 'wa_template_general', 'about_content',
+  'telegram_enabled', 'telegram_bot_token', 'telegram_chat_id',
 ]
 
 router.get('/settings', (req, res) => {
   const rows = db.prepare('SELECT key, value FROM settings').all()
-  res.json(Object.fromEntries(rows.map((r) => [r.key, r.value])))
+  const map = Object.fromEntries(rows.map((r) => [r.key, r.value]))
+  const perms = req.perms || require('../auth').permsFor(req.user.role)
+  if (!(perms.includes('*') || perms.includes('settings.write'))) {
+    map.telegram_bot_token = ''
+    map.telegram_token_set = Boolean(rows.find((r) => r.key === 'telegram_bot_token')?.value)
+  }
+  res.json(map)
 })
 
 // Versi publik untuk halaman login: hanya nama dan logo usaha.
@@ -149,9 +157,23 @@ router.put('/settings', requirePerm('settings.write'), (req, res) => {
     for (const key of allowed) {
       if (req.body[key] !== undefined) {
         if (key === 'logo' && String(req.body[key]).length > 900000) throw new Error('Ukuran logo terlalu besar.')
-        db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(
-          key, String(req.body[key] ?? '')
-        )
+        let value = String(req.body[key] ?? '')
+        if (key === 'telegram_bot_token') {
+          value = value.trim()
+          if (value) {
+            const err = telegram.validateTelegramToken(value)
+            if (err) throw new Error(err)
+          }
+        }
+        if (key === 'telegram_chat_id') {
+          value = value.trim()
+          if (value) {
+            const err = telegram.validateTelegramChatId(value)
+            if (err) throw new Error(err)
+          }
+        }
+        if (key === 'telegram_enabled') value = value === 'true' || value === '1' ? '1' : '0'
+        db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, value)
       }
     }
   })
@@ -161,8 +183,31 @@ router.put('/settings', requirePerm('settings.write'), (req, res) => {
     return res.status(400).json({ error: err.message })
   }
   const after = Object.fromEntries(db.prepare('SELECT key, value FROM settings').all().map((r) => [r.key, r.value]))
-  logActivity(req.user, 'update', 'settings', null, 'Mengubah pengaturan usaha', { ...before, logo: before.logo ? '[ada]' : '' }, { ...after, logo: after.logo ? '[ada]' : '' })
+  const redact = (obj) => ({
+    ...obj,
+    logo: obj.logo ? '[ada]' : '',
+    telegram_bot_token: obj.telegram_bot_token ? telegram.maskToken(obj.telegram_bot_token) : '',
+  })
+  logActivity(req.user, 'update', 'settings', null, 'Mengubah pengaturan usaha', redact(before), redact(after))
   res.json(after)
+})
+
+router.post('/settings/telegram/test', requirePerm('settings.write'), async (req, res) => {
+  const saved = telegram.getTelegramConfig()
+  const token = req.body?.token !== undefined ? String(req.body.token).trim() : saved.token
+  const chatId = req.body?.chat_id !== undefined ? String(req.body.chat_id).trim() : saved.chatId
+  const tokenError = telegram.validateTelegramToken(token)
+  if (tokenError) return res.status(400).json({ error: tokenError })
+  const chatError = telegram.validateTelegramChatId(chatId)
+  if (chatError) return res.status(400).json({ error: chatError })
+  const business = db.prepare("SELECT value FROM settings WHERE key = 'business_name'").get()?.value || 'LaserCut Manager'
+  const result = await telegram.sendTelegramMessage({
+    token, chatId,
+    text: `Tes notifikasi Telegram dari ${business}. Konfigurasi berhasil terhubung.`,
+  })
+  if (!result.ok) return res.status(502).json({ error: result.error })
+  logActivity(req.user, 'update', 'settings', null, 'Mengirim tes notifikasi Telegram', null, { chat_id: chatId })
+  res.json({ ok: true })
 })
 
 // ---------- Backup ----------

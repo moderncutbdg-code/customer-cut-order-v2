@@ -599,3 +599,37 @@ test('pemulihan database dari backup', async () => {
   assert.equal(hasil.json.length, 0, 'customer setelah backup harus hilang')
 })
 
+
+test('pengaturan notifikasi Telegram hanya untuk admin dan token disembunyikan', async () => {
+  const loginAdmin = await api('/auth/login', { method: 'POST', body: { username: ADMIN.username, password: ADMIN.password } })
+  const { token } = loginAdmin.json
+  const tokenBot = '123456789:' + 'A'.repeat(30)
+
+  const salahToken = await api('/settings', { method: 'PUT', token, body: { telegram_bot_token: 'bukan-token' } })
+  assert.equal(salahToken.status, 400)
+  const salahChat = await api('/settings', { method: 'PUT', token, body: { telegram_chat_id: 'chat salah!' } })
+  assert.equal(salahChat.status, 400)
+
+  const simpan = await api('/settings', {
+    method: 'PUT', token,
+    body: { telegram_enabled: true, telegram_bot_token: tokenBot, telegram_chat_id: '-1001234567890' },
+  })
+  assert.equal(simpan.status, 200)
+  assert.equal(simpan.json.telegram_enabled, '1')
+  assert.equal(simpan.json.telegram_bot_token, tokenBot)
+
+  const adminSettings = await api('/settings', { token })
+  assert.equal(adminSettings.json.telegram_bot_token, tokenBot)
+
+  const uname = 'qa-viewer-telegram'
+  await api('/users', { method: 'POST', token, body: { username: uname, password: 'viewer-123', name: 'QA Viewer Telegram', role: 'viewer' } })
+  const vtok = (await api('/auth/login', { method: 'POST', body: { username: uname, password: 'viewer-123' } })).json.token
+  const viewerSettings = await api('/settings', { token: vtok })
+  assert.equal(viewerSettings.status, 200)
+  assert.equal(viewerSettings.json.telegram_bot_token, '')
+  assert.equal(viewerSettings.json.telegram_token_set, true)
+  const ubah = await api('/settings', { method: 'PUT', token: vtok, body: { telegram_enabled: false } })
+  assert.equal(ubah.status, 403)
+  const kirim = await api('/settings/telegram/test', { method: 'POST', token: vtok, body: { token: tokenBot, chat_id: '-1001234567890' } })
+  assert.equal(kirim.status, 403)
+})

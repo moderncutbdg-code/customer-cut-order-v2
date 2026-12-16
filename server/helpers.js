@@ -27,6 +27,7 @@ function notify(type, title, body, entity, entityId) {
     db.prepare('INSERT INTO notifications (type, title, body, entity, entity_id) VALUES (?, ?, ?, ?, ?)').run(
       type, title, body || '', entity || null, entityId ?? null
     )
+    require('./telegram').sendTelegramNotification(title, body || '')
   } catch (err) {
     console.error('Gagal membuat notifikasi:', err.message)
   }
