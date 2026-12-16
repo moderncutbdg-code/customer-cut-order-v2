@@ -80,10 +80,13 @@ export default function Services() {
       ) : (
         <>
           <div className="card mb-3 p-3 sm:p-4 flex flex-col sm:flex-row gap-2 sm:items-center">
-            <div className="relative flex-1">
-              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-500" />
-              <input className="input pl-9" aria-label="Cari layanan" placeholder="Cari nama atau satuan layanan…"
-                value={q} onChange={(e) => setQ(e.target.value)} />
+            <div className="flex-1">
+              <label htmlFor="service-search" className="block text-xs font-medium text-ink-600 mb-1">Cari layanan</label>
+              <div className="relative">
+                <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-500" />
+                <input id="service-search" className="input pl-9" placeholder="Cari nama atau satuan layanan…"
+                  value={q} onChange={(e) => setQ(e.target.value)} />
+              </div>
             </div>
             <div className="flex items-center gap-2">
               <select className="input sm:w-44" aria-label="Urutkan layanan" value={sort} onChange={(e) => setSort(e.target.value)}>

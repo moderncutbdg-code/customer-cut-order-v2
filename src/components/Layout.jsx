@@ -96,6 +96,36 @@ function NavItems({ onNavigate }) {
   )
 }
 
+function MobileTabBar() {
+  const { can, user } = useAuth()
+  const items = NAV[0].items.filter((it) => {
+    if (!it.perm) return true
+    return can(it.perm) || it.readable || it.perm === 'user.read'
+  })
+  if (!user || !items.length) return null
+  return (
+    <nav aria-label="Navigasi utama" className="no-print lg:hidden fixed bottom-0 inset-x-0 z-20 bg-white/95 backdrop-blur border-t border-slate-200 pb-[env(safe-area-inset-bottom)]">
+      <div className="grid grid-cols-5">
+        {items.map((it) => (
+          <NavLink
+            key={it.to}
+            to={it.to}
+            end={it.end}
+            className={({ isActive }) =>
+              `flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium transition ${
+                isActive ? 'text-brand-700' : 'text-ink-600'
+              }`
+            }
+          >
+            <it.icon size={18} />
+            {it.label}
+          </NavLink>
+        ))}
+      </div>
+    </nav>
+  )
+}
+
 export default function Layout() {
   const { user, logout } = useAuth()
   const [drawer, setDrawer] = useState(false)
@@ -257,6 +287,7 @@ export default function Layout() {
           <Outlet />
         </main>
       </div>
+      <MobileTabBar />
     </div>
   )
 }

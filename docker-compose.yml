@@ -1,0 +1,33 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: lasercut-manager:latest
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 30s
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      DB_PATH: /app/data/app.db
+      BACKUP_DIR: /app/backups
+      JWT_SECRET: "${JWT_SECRET:?JWT_SECRET wajib diisi di .env}"
+    volumes:
+      - app-data:/app/data
+      - app-backups:/app/backups
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  app-data:
+    name: lasercut-app-data
+  app-backups:
+    name: lasercut-app-backups

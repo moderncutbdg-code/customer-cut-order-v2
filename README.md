@@ -20,6 +20,57 @@ npm start          # Express menyajikan dist/ + API di :3000
 
 Variabel lingkungan opsional: `PORT`, `DB_PATH`, `BACKUP_DIR` (folder backup, default `server/backups`), `JWT_SECRET` (wajib diganti di produksi).
 
+## Deploy ke VPS dengan Docker
+
+Prasyarat: Docker Engine dan plugin Docker Compose sudah terpasang di VPS.
+
+```bash
+npm run setup:vps                  # port publik 3000
+npm run setup:vps -- --port 8080   # port publik kustom (1-65535)
+```
+
+Perintah ini:
+
+1. membuat `.env` (tidak ikut git, izin `600`) berisi `APP_PORT` dan `JWT_SECRET` acak; saat dijalankan ulang, `JWT_SECRET` yang sudah ada dipertahankan agar sesi login tidak putus;
+2. membangun image multi-stage `lasercut-manager:latest` (Node 22.12.0-bookworm-slim, berjalan sebagai user non-root `node`);
+3. menjalankan `docker compose up -d --build` dan menunggu `GET /api/health` sehat.
+
+Setelah sehat, buka `http://IP-VPS:<port>/setup` untuk instalasi pertama (database kosong). Jika `--port` tidak diisi, skrip memakai `APP_PORT` di `.env` atau default `3000`.
+
+Data tersimpan di volume bernama dan tetap ada saat image dibangun ulang:
+
+- `lasercut-app-data` → `/app/data/app.db`
+- `lasercut-app-backups` → `/app/backups` (backup harian & manual dari menu Pengaturan)
+
+Konfigurasi runtime (`NODE_ENV`, `PORT`, `DB_PATH`, `BACKUP_DIR`, `JWT_SECRET`) diberikan lewat environment compose; secret tidak ditanam di image maupun build arg. Port publik hanya diatur lewat `APP_PORT`; port di dalam container tetap `3000`.
+
+Perintah operasional:
+
+```bash
+docker compose ps
+docker compose logs -f app
+docker compose down        # hentikan container; volume data tidak terhapus
+```
+
+### Update dan rollback
+
+Sebelum update, simpan image yang sedang berjalan:
+
+```bash
+docker image tag lasercut-manager:latest lasercut-manager:previous
+git pull
+npm run setup:vps -- --port 8080
+```
+
+Jika versi baru gagal sehat atau bermasalah, kembalikan image sebelumnya:
+
+```bash
+docker image tag lasercut-manager:previous lasercut-manager:latest
+docker compose --env-file .env up -d --no-build
+```
+
+Rollback data: buka Pengaturan → Backup data → **Pulihkan** pada backup yang dipilih (aplikasi otomatis menyimpan backup darurat sebelum menimpa). Perubahan skema dari versi baru tidak otomatis dibatalkan oleh rollback image, jadi pulihkan backup bila perilaku data tidak sesuai.
+
 ## Instalasi pertama (database kosong)
 
 Database baru **tidak lagi diisi data contoh otomatis**. Saat pertama kali dibuka, aplikasi mendeteksi database kosong dan menampilkan installer:
