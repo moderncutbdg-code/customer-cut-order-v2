@@ -7,6 +7,7 @@ const db = require('../db')
 const { requirePerm, ROLE_LABELS, ALL_PERMS, PERM_LABELS } = require('../auth')
 const { logActivity } = require('../helpers')
 const telegram = require('../telegram')
+const push = require('../push')
 
 const router = express.Router()
 const ROLES = ['admin', 'supervisor', 'kasir', 'operator', 'viewer', 'staff']
@@ -130,13 +131,17 @@ router.all('/audit', (req, res) => res.status(405).json({ error: 'Audit aktivita
 const SETTINGS_KEYS = [
   'business_name', 'business_address', 'business_phone', 'business_email', 'receipt_footer',
   'logo', 'monthly_target', 'wa_template_reminder', 'wa_template_ready', 'wa_template_general', 'about_content',
-  'telegram_enabled', 'telegram_bot_token', 'telegram_chat_id',
+  'telegram_enabled', 'telegram_bot_token', 'telegram_chat_id', 'push_enabled',
 ]
 
 router.get('/settings', (req, res) => {
   const rows = db.prepare('SELECT key, value FROM settings').all()
   const map = Object.fromEntries(rows.map((r) => [r.key, r.value]))
   const perms = req.perms || require('../auth').permsFor(req.user.role)
+  delete map.vapid_public_key
+  delete map.vapid_private_key
+  map.push_enabled = map.push_enabled === '0' ? '0' : '1'
+  map.push_devices = db.prepare('SELECT COUNT(*) AS c FROM push_subscriptions').get().c
   if (!(perms.includes('*') || perms.includes('settings.write'))) {
     map.telegram_bot_token = ''
     map.telegram_token_set = Boolean(rows.find((r) => r.key === 'telegram_bot_token')?.value)
@@ -172,7 +177,7 @@ router.put('/settings', requirePerm('settings.write'), (req, res) => {
             if (err) throw new Error(err)
           }
         }
-        if (key === 'telegram_enabled') value = value === 'true' || value === '1' ? '1' : '0'
+        if (key === 'telegram_enabled' || key === 'push_enabled') value = value === 'true' || value === '1' ? '1' : '0'
         db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, value)
       }
     }
@@ -187,8 +192,13 @@ router.put('/settings', requirePerm('settings.write'), (req, res) => {
     ...obj,
     logo: obj.logo ? '[ada]' : '',
     telegram_bot_token: obj.telegram_bot_token ? telegram.maskToken(obj.telegram_bot_token) : '',
+    vapid_private_key: obj.vapid_private_key ? '[rahasia]' : '',
+    vapid_public_key: obj.vapid_public_key ? '[ada]' : '',
   })
   logActivity(req.user, 'update', 'settings', null, 'Mengubah pengaturan usaha', redact(before), redact(after))
+  delete after.vapid_private_key
+  delete after.vapid_public_key
+  after.push_enabled = after.push_enabled === '0' ? '0' : '1'
   res.json(after)
 })
 

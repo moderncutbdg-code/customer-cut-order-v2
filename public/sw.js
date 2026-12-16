@@ -1,4 +1,4 @@
-const CACHE = 'lasercut-shell-v1'
+const CACHE = 'lasercut-shell-v2'
 const SHELL = [
   '/',
   '/offline.html',
@@ -56,6 +56,41 @@ self.addEventListener('fetch', (event) => {
         })
         .catch(() => cached || Response.error())
       return cached || network
+    })
+  )
+})
+
+self.addEventListener('push', (event) => {
+  let data = {}
+  try {
+    data = event.data ? event.data.json() : {}
+  } catch {
+    data = { body: event.data ? event.data.text() : '' }
+  }
+  const title = data.title || 'LaserCut Manager'
+  const options = {
+    body: data.body || '',
+    icon: '/icons/icon-192.png',
+    badge: '/icons/favicon-32.png',
+    tag: data.tag || 'lasercut',
+    renotify: true,
+    data: { url: data.url || '/' },
+    vibrate: [80, 40, 80],
+  }
+  event.waitUntil(self.registration.showNotification(title, options))
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const target = new URL(event.notification.data?.url || '/', self.location.origin).href
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      const existing = clients.find((c) => c.url.startsWith(self.location.origin))
+      if (existing) {
+        existing.navigate(target).catch(() => {})
+        return existing.focus()
+      }
+      return self.clients.openWindow(target)
     })
   )
 })

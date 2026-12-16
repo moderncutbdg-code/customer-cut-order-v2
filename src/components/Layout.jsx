@@ -3,10 +3,12 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import {
   LayoutDashboard, ClipboardList, Factory, Wallet, ReceiptText, Users, Settings, ShieldCheck,
   Scissors, LogOut, Menu, Bell, ChevronDown, CreditCard, Package, BarChart3, UserCog, X, Search,
-  BookOpen, Info, Download,
+  BookOpen, Info, Download, BellRing,
 } from 'lucide-react'
 import { useAuth } from '../auth'
 import { useInstallPrompt } from '../pwa'
+import { enablePush, disablePush, getPushState, syncPushSubscription } from '../push'
+import { useToast } from './ui'
 import { api, apiPost } from '../api'
 import { formatDateTime } from '../utils'
 import ThemeToggle from './ThemeToggle'
@@ -134,10 +136,14 @@ export default function Layout() {
   const [menu, setMenu] = useState(false)
   const [notif, setNotif] = useState({ open: false, data: [], unread: 0 })
   const [quick, setQuick] = useState('')
+  const [pushState, setPushState] = useState({ supported: false, available: false, permission: 'default', subscribed: false })
+  const [pushBusy, setPushBusy] = useState(false)
+  const toast = useToast()
   const location = useLocation()
   const navigate = useNavigate()
   const menuRef = useRef(null)
   const notifRef = useRef(null)
+  const notifPanelRef = useRef(null)
 
   const submitQuickSearch = (e) => {
     e.preventDefault()
@@ -145,6 +151,28 @@ export default function Layout() {
     if (!term) return
     navigate(`/orders?q=${encodeURIComponent(term)}`)
     setQuick('')
+  }
+
+  useEffect(() => {
+    let alive = true
+    getPushState().then((s) => { if (alive) setPushState(s) })
+    syncPushSubscription()
+    return () => { alive = false }
+  }, [user?.id])
+
+  const togglePush = async () => {
+    setPushBusy(true)
+    try {
+      const wasSubscribed = pushState.subscribed
+      const next = wasSubscribed ? await disablePush() : await enablePush()
+      setPushState(next)
+      if (!wasSubscribed && next.subscribed) toast.success('Notifikasi push diaktifkan di perangkat ini.')
+      if (wasSubscribed && !next.subscribed) toast.success('Notifikasi push dimatikan di perangkat ini.')
+    } catch (err) {
+      toast.error(err.message)
+    } finally {
+      setPushBusy(false)
+    }
   }
 
   useEffect(() => {
@@ -156,7 +184,9 @@ export default function Layout() {
   useEffect(() => {
     const onClick = (e) => {
       if (menuRef.current && !menuRef.current.contains(e.target)) setMenu(false)
-      if (notifRef.current && !notifRef.current.contains(e.target)) setNotif((n) => ({ ...n, open: false }))
+      const inNotif = (notifRef.current && notifRef.current.contains(e.target)) ||
+        (notifPanelRef.current && notifPanelRef.current.contains(e.target))
+      if (!inNotif) setNotif((n) => ({ ...n, open: false }))
     }
     document.addEventListener('mousedown', onClick)
     return () => document.removeEventListener('mousedown', onClick)
@@ -251,24 +281,6 @@ export default function Layout() {
                 </span>
               )}
             </button>
-            {notif.open && (
-              <div className="absolute right-0 mt-2 w-80 max-w-[90vw] bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
-                <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
-                  <p className="text-sm font-bold">Notifikasi</p>
-                  <button className="text-xs text-brand-700 hover:underline" onClick={markRead}>Tandai dibaca</button>
-                </div>
-                <div className="max-h-80 overflow-y-auto">
-                  {notif.data.length === 0 && <p className="px-4 py-8 text-center text-sm text-ink-500">Tidak ada notifikasi.</p>}
-                  {notif.data.map((n) => (
-                    <div key={n.id} className={`px-4 py-3 border-b border-slate-50 ${!n.read_at ? 'bg-brand-50/40' : ''}`}>
-                      <p className="text-sm font-semibold text-ink-900">{n.title}</p>
-                      {n.body && <p className="text-xs text-ink-500 mt-0.5">{n.body}</p>}
-                      <p className="text-[11px] text-ink-500 mt-1">{formatDateTime(n.created_at)}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
           </div>
 
           <div className="relative" ref={menuRef}>
@@ -297,6 +309,58 @@ export default function Layout() {
             )}
           </div>
         </header>
+
+        {notif.open && (
+          <div ref={notifPanelRef} className="no-print border-b border-slate-200 bg-white/90 backdrop-blur px-4 py-3 sm:px-6">
+            <div className="mx-auto flex max-w-[1400px] justify-end">
+              <div className="w-80 max-w-full bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
+                <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
+                  <p className="text-sm font-bold">Notifikasi</p>
+                  <button className="text-xs text-brand-700 hover:underline" onClick={markRead}>Tandai dibaca</button>
+                </div>
+                <div className="max-h-80 overflow-y-auto">
+                  {notif.data.length === 0 && <p className="px-4 py-8 text-center text-sm text-ink-500">Tidak ada notifikasi.</p>}
+                  {notif.data.map((n) => (
+                    <div key={n.id} className={`px-4 py-3 border-b border-slate-50 ${!n.read_at ? 'bg-brand-50/40' : ''}`}>
+                      <p className="text-sm font-semibold text-ink-900">{n.title}</p>
+                      {n.body && <p className="text-xs text-ink-500 mt-0.5">{n.body}</p>}
+                      <p className="text-[11px] text-ink-500 mt-1">{formatDateTime(n.created_at)}</p>
+                    </div>
+                  ))}
+                </div>
+                <div className="border-t border-slate-100 px-4 py-3 bg-slate-50/70 dark:bg-slate-50">
+                  {pushState.available ? (
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-ink-900 flex items-center gap-1.5">
+                          <span className={`inline-block w-2 h-2 rounded-full ${pushState.subscribed ? 'bg-emerald-500' : 'bg-slate-300'}`} />
+                          Notifikasi push {pushState.subscribed ? 'aktif' : 'mati'}
+                        </p>
+                        <p className="text-[11px] text-ink-500 mt-0.5 leading-snug">
+                          {pushState.subscribed
+                            ? 'Perangkat ini menerima pemberitahuan meski aplikasi tertutup.'
+                            : 'Terima pemberitahuan meski aplikasi sedang tertutup.'}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        className={`btn ${pushState.subscribed ? 'btn-secondary' : 'btn-primary'} !px-3 !py-2 text-xs shrink-0`}
+                        onClick={togglePush}
+                        disabled={pushBusy}
+                      >
+                        <BellRing size={14} /> {pushBusy ? 'Memproses…' : pushState.subscribed ? 'Matikan' : 'Aktifkan'}
+                      </button>
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-ink-500 flex items-center gap-1.5">
+                      <BellRing size={13} /> Notifikasi push aktif setelah aplikasi diakses lewat HTTPS (versi produksi).
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         {!drawer && <MobileTabBar />}
         <main data-page className="p-4 sm:p-6 pb-24 lg:pb-8 max-w-[1400px] mx-auto overflow-x-hidden">

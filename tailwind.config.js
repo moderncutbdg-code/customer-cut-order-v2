@@ -85,8 +85,13 @@ export default {
       fontFamily: {
         sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
       },
+      borderRadius: {
+        lg: '0.5rem',
+        xl: '10px',
+        '2xl': '14px',
+      },
       boxShadow: {
-        card: '0 1px 2px rgba(49,46,129,0.05), 0 8px 24px -12px rgba(49,46,129,0.18)',
+        card: '0 1px 2px rgba(10,18,30,0.06), 0 10px 28px -14px rgba(10,18,30,0.22)',
       },
     },
   },

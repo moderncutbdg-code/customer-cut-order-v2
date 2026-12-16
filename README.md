@@ -119,9 +119,11 @@ Selain role, izin bisa diatur **per pengguna** di Pengguna → ubah pengguna: hi
 - **Pengguna** — kelola akun, role, izin per pengguna, nonaktifkan akun, dan **akhiri semua sesi** pengguna (mis. perangkat hilang).
 - **Keamanan** — riwayat login/logout/gagal login beserta perangkat, IP, dan waktu (admin melihat semua pengguna; pengguna lain hanya miliknya), tombol **Keluar dari semua perangkat**.
 - **Pengaturan** — profil usaha, logo (muncul di kuitansi dan panel), target produksi, template pesan WhatsApp (pengingat tagihan, order selesai, pesan umum dengan penanda `{nama}`, `{order}`, `{total}`, `{sisa}`, `{usaha}`), ganti password, backup database (otomatis harian saat aplikasi jalan).
+- **Notifikasi** — lonceng notifikasi di header, notifikasi Telegram (diatur admin di Pengaturan), dan **notifikasi push (Web Push)** ke perangkat yang mengaktifkannya: tombol "Aktifkan" di lonceng atau tab **Pengaturan → Notifikasi Push**, tes kirim, dan sakelar admin untuk mengaktifkan/menonaktifkan pengiriman push. Kunci VAPID dibuat otomatis oleh server dan tidak pernah dikirim ke browser.
+- **Aplikasi PWA** — bisa dipasang ke layar utama (manifest, ikon, tombol "Pasang aplikasi"), service worker dengan cache app shell dan halaman offline, serta penerima notifikasi push saat aplikasi tertutup.
 - **Nota/kuitansi** — halaman cetak dengan logo usaha, footer kuitansi, dan aturan cetak A4 (header tabel berulang, baris tidak terpotong) sehingga bisa disimpan sebagai PDF dari dialog cetak browser.
 - **Instalasi awal** — wizard 3 langkah pada database kosong: profil usaha, akun admin pertama, opsi daftar layanan awal. Hanya bisa dijalankan sekali (dijaga di server).
-- **Tema gelap/terang** — tombol di header dan halaman login, pilihan disimpan per perangkat, default mengikuti preferensi sistem.
+- **Tema gelap/terang** — tombol di header dan halaman login, pilihan disimpan per perangkat, default mode gelap (tema Precision Studio: latar biru gelap, aksen teal) dan mode terang tetap tersedia.
 
 ## Saldo customer
 

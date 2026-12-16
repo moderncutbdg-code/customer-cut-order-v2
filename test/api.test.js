@@ -633,3 +633,77 @@ test('pengaturan notifikasi Telegram hanya untuk admin dan token disembunyikan',
   const kirim = await api('/settings/telegram/test', { method: 'POST', token: vtok, body: { token: tokenBot, chat_id: '-1001234567890' } })
   assert.equal(kirim.status, 403)
 })
+
+test('notifikasi push: langganan, validasi, dan pengaturan admin', async () => {
+  const loginAdmin = await api('/auth/login', { method: 'POST', body: { username: ADMIN.username, password: ADMIN.password } })
+  const atok = loginAdmin.json.token
+
+  assert.equal((await api('/push/key')).status, 401)
+  assert.equal((await api('/push/status')).status, 401)
+
+  const key = await api('/push/key', { token: atok })
+  assert.equal(key.status, 200)
+  assert.equal(typeof key.json.publicKey, 'string')
+  assert.ok(key.json.publicKey.length > 60)
+  assert.equal(key.json.enabled, true)
+
+  const good = {
+    endpoint: 'https://fcm.googleapis.com/fcm/send/abc123',
+    keys: { p256dh: 'B'.repeat(87), auth: 'C'.repeat(22) },
+  }
+  const http = await api('/push/subscribe', { method: 'POST', token: atok, body: { ...good, endpoint: 'http://fcm.googleapis.com/x' } })
+  assert.equal(http.status, 400)
+  const unknown = await api('/push/subscribe', { method: 'POST', token: atok, body: { ...good, endpoint: 'https://evil.example.com/push' } })
+  assert.equal(unknown.status, 400)
+  const badKeys = await api('/push/subscribe', { method: 'POST', token: atok, body: { ...good, keys: { p256dh: 'x', auth: 'y' } } })
+  assert.equal(badKeys.status, 400)
+
+  const sub1 = await api('/push/subscribe', { method: 'POST', token: atok, body: good })
+  assert.equal(sub1.status, 201)
+  assert.equal(sub1.json.devices, 1)
+  const again = await api('/push/subscribe', { method: 'POST', token: atok, body: good })
+  assert.equal(again.json.devices, 1, 'endpoint yang sama tidak boleh dihitung dua kali')
+
+  const good2 = { ...good, endpoint: 'https://updates.push.services.mozilla.com/wpush/v2/abc' }
+  assert.equal((await api('/push/subscribe', { method: 'POST', token: atok, body: good2 })).json.devices, 2)
+
+  // pengguna lain tidak bisa menghapus langganan milik admin
+  const uname = 'qa-viewer-push'
+  await api('/users', { method: 'POST', token: atok, body: { username: uname, password: 'viewer-123', name: 'QA Viewer Push', role: 'viewer' } })
+  const vtok = (await api('/auth/login', { method: 'POST', body: { username: uname, password: 'viewer-123' } })).json.token
+  const vDel = await api('/push/unsubscribe', { method: 'POST', token: vtok, body: { endpoint: good.endpoint } })
+  assert.equal(vDel.status, 200)
+  assert.equal(vDel.json.devices, 0)
+  const adminStatus = await api('/push/status', { token: atok })
+  assert.equal(adminStatus.json.devices, 2)
+
+  const vTest = await api('/push/test', { method: 'POST', token: vtok })
+  assert.equal(vTest.status, 400, 'tanpa perangkat terdaftar, tes push ditolak')
+
+  const del = await api('/push/unsubscribe', { method: 'POST', token: atok, body: { endpoint: good2.endpoint } })
+  assert.equal(del.json.devices, 1)
+
+  // kunci VAPID privat tidak boleh bocor ke klien, bahkan admin
+  const settings = await api('/settings', { token: atok })
+  assert.equal(settings.json.vapid_private_key, undefined)
+  assert.equal(settings.json.vapid_public_key, undefined)
+  assert.equal(settings.json.push_devices, 1)
+
+  // non-admin tidak bisa mengubah pengaturan push
+  assert.equal((await api('/settings', { method: 'PUT', token: vtok, body: { push_enabled: false } })).status, 403)
+
+  // admin menonaktifkan push -> tes ditolak, lalu aktifkan lagi
+  const off = await api('/settings', { method: 'PUT', token: atok, body: { push_enabled: false } })
+  assert.equal(off.status, 200)
+  assert.equal(off.json.push_enabled, '0')
+  const keyOff = await api('/push/key', { token: atok })
+  assert.equal(keyOff.json.enabled, false)
+  const testOff = await api('/push/test', { method: 'POST', token: atok })
+  assert.equal(testOff.status, 400)
+  const on = await api('/settings', { method: 'PUT', token: atok, body: { push_enabled: true } })
+  assert.equal(on.json.push_enabled, '1')
+  assert.equal((await api('/push/key', { token: atok })).json.enabled, true)
+
+  // bersihkan langganan admin agar tes lain tidak mengirim push
+  await api('/push/unsubscribe', { method: 'POST', token: atok, body: { endpoint: good.endpoint } })
+})

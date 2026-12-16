@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Building2, Download, HardDriveDownload, KeyRound, ImagePlus, LogOut, MessageCircle, RotateCcw, Save, Send, Shield, Trash2, Upload } from 'lucide-react'
+import { BellRing, Building2, Download, HardDriveDownload, KeyRound, ImagePlus, LogOut, MessageCircle, RotateCcw, Save, Send, Shield, Trash2, Upload } from 'lucide-react'
+import { enablePush, disablePush, getPushState, sendTestPush } from '../push'
 import { api, downloadFile, setToken } from '../api'
 import { ConfirmDialog, Field, LoadingBlock, Modal, PageHeader, Spinner, useToast } from '../components/ui'
 import { formatDateTime } from '../utils'
@@ -33,6 +34,30 @@ export default function Settings() {
   const [loginLogs, setLoginLogs] = useState(null)
   const [sessionsBusy, setSessionsBusy] = useState(false)
   const [telegramTesting, setTelegramTesting] = useState(false)
+  const [pushState, setPushState] = useState({ supported: false, available: false, permission: 'default', subscribed: false })
+  const [pushBusy, setPushBusy] = useState(false)
+  const [pushTesting, setPushTesting] = useState(false)
+
+  const refreshPushState = async () => setPushState(await getPushState())
+
+  const togglePush = async () => {
+    setPushBusy(true)
+    try {
+      const wasSubscribed = pushState.subscribed
+      const next = wasSubscribed ? await disablePush() : await enablePush()
+      setPushState(next)
+      if (!wasSubscribed && next.subscribed) toast.success('Notifikasi push diaktifkan di perangkat ini.')
+      if (wasSubscribed && !next.subscribed) toast.success('Notifikasi push dimatikan di perangkat ini.')
+    } catch (err) { toast.error(err.message) } finally { setPushBusy(false) }
+  }
+
+  const testPush = async () => {
+    setPushTesting(true)
+    try {
+      const res = await sendTestPush()
+      toast.success(res.failed ? `Tes terkirim ke ${res.sent} perangkat, ${res.failed} gagal.` : `Notifikasi tes dikirim ke ${res.sent} perangkat.`)
+    } catch (err) { toast.error(err.message) } finally { setPushTesting(false) }
+  }
 
   const testTelegram = async () => {
     setTelegramTesting(true)
@@ -59,6 +84,8 @@ export default function Settings() {
         telegram_enabled: s.telegram_enabled === '1',
         telegram_bot_token: s.telegram_bot_token || '',
         telegram_chat_id: s.telegram_chat_id || '',
+        push_enabled: s.push_enabled !== '0',
+        push_devices: s.push_devices || 0,
       })
     } catch (e) { toast.error(e.message) }
   }
@@ -72,6 +99,7 @@ export default function Settings() {
   useEffect(() => { loadSettings() }, [])
   useEffect(() => { if (tab === 'backup') loadBackups() }, [tab])
   useEffect(() => { if (tab === 'security') loadLoginLogs() }, [tab])
+  useEffect(() => { if (tab === 'push') refreshPushState() }, [tab])
 
   const saveProfile = async (e) => {
     e.preventDefault()
@@ -166,7 +194,7 @@ export default function Settings() {
       <PageHeader title="Pengaturan" subtitle="Profil usaha, keamanan akun, dan pencadangan data." />
 
       <div className="flex gap-1 mb-4 bg-white p-1 rounded-xl border border-slate-200 w-fit">
-        {[['profile', 'Profil usaha', Building2], ['account', 'Akun & password', KeyRound], ['wa', 'Template WhatsApp', MessageCircle], ['telegram', 'Notifikasi Telegram', Send], ['backup', 'Backup data', HardDriveDownload], ['security', 'Keamanan', Shield]].map(([k, label, Icon]) => (
+        {[['profile', 'Profil usaha', Building2], ['account', 'Akun & password', KeyRound], ['wa', 'Template WhatsApp', MessageCircle], ['telegram', 'Notifikasi Telegram', Send], ['push', 'Notifikasi Push', BellRing], ['backup', 'Backup data', HardDriveDownload], ['security', 'Keamanan', Shield]].map(([k, label, Icon]) => (
           <button key={k} onClick={() => setTab(k)} aria-label={label} title={label}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold ${tab === k ? 'tab-active' : 'text-ink-700 hover:bg-slate-50'}`}>
             <Icon size={14} /> <span className="hidden sm:inline">{label}</span>
@@ -320,6 +348,90 @@ export default function Settings() {
             </div>
           )}
         </form>
+      ))}
+
+      {tab === 'push' && (!form ? <LoadingBlock variant="form" /> : (
+        <div className="space-y-4 max-w-3xl">
+          <div className="card p-5 space-y-4">
+            <div>
+              <h2 className="font-bold text-ink-900 flex items-center gap-2"><BellRing size={17} /> Notifikasi push di perangkat ini</h2>
+              <p className="text-sm text-ink-500 mt-1">
+                Terima pemberitahuan order, pembayaran, dan jatuh tempo langsung di layar perangkat meski aplikasi sedang tertutup.
+                Notifikasi push bekerja pada aplikasi yang dipasang lewat HTTPS.
+              </p>
+            </div>
+            {!pushState.supported ? (
+              <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-800">
+                Browser ini tidak mendukung notifikasi push. Gunakan Chrome, Edge, Firefox, atau Safari terbaru.
+              </p>
+            ) : !pushState.available ? (
+              <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-ink-700">
+                Notifikasi push hanya aktif pada versi produksi yang diakses lewat HTTPS. Jalankan <code className="font-mono text-xs">npm run build</code> lalu buka aplikasi dari server.
+              </p>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+                  <div className="flex items-center gap-2.5">
+                    <span className={`inline-block w-2.5 h-2.5 rounded-full ${pushState.subscribed ? 'bg-emerald-500' : 'bg-slate-300'}`} />
+                    <div>
+                      <p className="text-sm font-semibold text-ink-900">
+                        {pushState.subscribed ? 'Aktif di perangkat ini' : pushState.permission === 'denied' ? 'Izin notifikasi diblokir browser' : 'Belum aktif di perangkat ini'}
+                      </p>
+                      <p className="text-xs text-ink-500">
+                        {pushState.subscribed
+                          ? 'Perangkat ini terdaftar untuk menerima notifikasi push.'
+                          : pushState.permission === 'denied'
+                            ? 'Buka pengaturan situs di browser, izinkan notifikasi, lalu muat ulang halaman.'
+                            : 'Klik Aktifkan lalu setujui permintaan izin notifikasi dari browser.'}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    {pushState.subscribed && (
+                      <button type="button" className="btn-secondary" disabled={pushTesting} onClick={testPush}>
+                        {pushTesting ? <Spinner size={16} /> : <Send size={16} />} Kirim tes
+                      </button>
+                    )}
+                    <button type="button" className={pushState.subscribed ? 'btn-secondary' : 'btn-primary'} disabled={pushBusy} onClick={togglePush}>
+                      {pushBusy ? <Spinner size={16} /> : <BellRing size={16} />} {pushState.subscribed ? 'Matikan' : 'Aktifkan'}
+                    </button>
+                  </div>
+                </div>
+                {pushState.subscribed && form.push_devices > 0 && (
+                  <p className="text-xs text-ink-500">Akun Anda terdaftar di {form.push_devices} perangkat.</p>
+                )}
+              </>
+            )}
+          </div>
+
+          {writable && (
+            <form onSubmit={saveProfile} className="card p-5 space-y-4">
+              <div>
+                <h2 className="font-bold text-ink-900">Pengaturan admin</h2>
+                <p className="text-sm text-ink-500 mt-1">
+                  Mengatur pengiriman push untuk semua perangkat yang sudah berlangganan.
+                </p>
+              </div>
+              <label className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3 cursor-pointer">
+                <input type="checkbox" className="mt-0.5 accent-brand-600" checked={Boolean(form.push_enabled)} disabled={!writable}
+                  onChange={(e) => setForm({ ...form, push_enabled: e.target.checked })} />
+                <span>
+                  <span className="block text-sm font-semibold text-ink-900">Aktifkan notifikasi push</span>
+                  <span className="block text-xs text-ink-500">Jika aktif, setiap notifikasi baru di aplikasi juga dikirim ke semua perangkat yang berlangganan.</span>
+                </span>
+              </label>
+              <p className="text-xs text-ink-500">
+                Status: {form.push_enabled ? 'aktif' : 'nonaktif'} · {form.push_devices} perangkat berlangganan.
+                Kunci pengiriman (VAPID) dibuat otomatis oleh server dan tidak ditampilkan demi keamanan.
+              </p>
+              <div className="flex justify-end">
+                <button type="submit" className="btn-primary" disabled={saving}>
+                  {saving ? <Spinner size={16} /> : <Save size={16} />} Simpan pengaturan
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
       ))}
 
       {tab === 'security' && (

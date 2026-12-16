@@ -28,6 +28,7 @@ function notify(type, title, body, entity, entityId) {
       type, title, body || '', entity || null, entityId ?? null
     )
     require('./telegram').sendTelegramNotification(title, body || '')
+    require('./push').sendPushNotification(title, body || '', entity, entityId)
   } catch (err) {
     console.error('Gagal membuat notifikasi:', err.message)
   }
