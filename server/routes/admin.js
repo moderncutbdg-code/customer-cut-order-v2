@@ -205,7 +205,10 @@ router.post('/settings/telegram/test', requirePerm('settings.write'), async (req
     token, chatId,
     text: `Tes notifikasi Telegram dari ${business}. Konfigurasi berhasil terhubung.`,
   })
-  if (!result.ok) return res.status(502).json({ error: result.error })
+  if (!result.ok) {
+    console.error('Tes Telegram gagal untuk chat', chatId, ':', result.error)
+    return res.status(502).json({ error: result.error })
+  }
   logActivity(req.user, 'update', 'settings', null, 'Mengirim tes notifikasi Telegram', null, { chat_id: chatId })
   res.json({ ok: true })
 })
