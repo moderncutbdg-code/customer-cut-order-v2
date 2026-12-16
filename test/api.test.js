@@ -707,3 +707,30 @@ test('notifikasi push: langganan, validasi, dan pengaturan admin', async () => {
   // bersihkan langganan admin agar tes lain tidak mengirim push
   await api('/push/unsubscribe', { method: 'POST', token: atok, body: { endpoint: good.endpoint } })
 })
+
+test('filter halaman customer: kontrol tersedia dan data API mendukung semua filter', async (t) => {
+  const fs = require('node:fs')
+  const path = require('node:path')
+
+  await t.test('halaman Customer punya kontrol pencarian, status, piutang, saldo, urutan, dan reset', () => {
+    const text = fs.readFileSync(path.join(__dirname, '..', 'src', 'pages', 'Customers.jsx'), 'utf8')
+    for (const id of ['customer-search', 'customer-status', 'customer-debt', 'customer-balance', 'customer-sort']) {
+      assert.ok(text.includes(`id="${id}"`), `kontrol filter ${id} tidak ditemukan`)
+      assert.ok(text.includes(`htmlFor="${id}"`), `label untuk ${id} tidak terhubung`)
+    }
+    assert.ok(text.includes("filters.debt === '30'"), 'filter piutang > 30 hari tidak ada')
+    assert.ok(text.includes('shown.map'), 'daftar customer belum memakai hasil filter')
+    assert.ok(text.includes('Reset filter'), 'tombol reset filter tidak ada')
+  })
+
+  await t.test('daftar customer menyertakan field yang dipakai filter', async () => {
+    const login = await api('/auth/login', { method: 'POST', body: ADMIN })
+    const res = await api('/customers', { token: login.json.token })
+    assert.equal(res.status, 200)
+    for (const row of res.json) {
+      for (const key of ['active', 'debt', 'debt_age_days', 'balance', 'order_count']) {
+        assert.ok(key in row, `field ${key} tidak ada pada data customer`)
+      }
+    }
+  })
+})

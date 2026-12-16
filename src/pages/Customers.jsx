@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { MessageCircle, Pencil, Plus, Search, UserPlus } from 'lucide-react'
+import { MessageCircle, Pencil, Plus, RotateCcw, Search, UserPlus } from 'lucide-react'
 import { api } from '../api'
 import { Badge, EmptyState, Field, LoadingBlock, Modal, PageHeader, Spinner, useToast } from '../components/ui'
 import { rupiah, waLink, fillTemplate, DEFAULT_WA } from '../utils'
@@ -74,11 +74,12 @@ export function CustomerFormModal({ open, onClose, customer, onSaved }) {
   )
 }
 
+const DEFAULT_FILTERS = { status: 'aktif', debt: 'semua', balance: 'semua', sort: 'name' }
+
 export default function Customers() {
   const [rows, setRows] = useState(null)
   const [q, setQ] = useState('')
-  const [showInactive, setShowInactive] = useState(false)
-  const [overdueOnly, setOverdueOnly] = useState(false)
+  const [filters, setFilters] = useState(DEFAULT_FILTERS)
   const [modal, setModal] = useState({ open: false, customer: null })
   const { can } = useAuth()
   const biz = useBusiness()
@@ -89,8 +90,6 @@ export default function Customers() {
     try {
       const params = new URLSearchParams()
       if (q) params.set('q', q)
-      if (!showInactive) params.set('active', '1')
-      if (overdueOnly) params.set('overdue', '30')
       setRows(await api(`/customers?${params}`))
     } catch (e) {
       toast.error(e.message)
@@ -100,7 +99,33 @@ export default function Customers() {
   useEffect(() => {
     const t = setTimeout(load, 250)
     return () => clearTimeout(t)
-  }, [q, showInactive, overdueOnly])
+  }, [q])
+
+  const shown = useMemo(() => {
+    if (!rows) return []
+    const list = rows.filter((c) => {
+      if (filters.status === 'aktif' && !c.active) return false
+      if (filters.status === 'nonaktif' && c.active) return false
+      if (filters.debt === 'ada' && !(c.debt > 0)) return false
+      if (filters.debt === '30' && !(c.debt > 0 && c.debt_age_days >= 30)) return false
+      if (filters.debt === 'lunas' && c.debt > 0) return false
+      if (filters.balance === 'ada' && !(c.balance > 0)) return false
+      if (filters.balance === 'tanpa' && c.balance > 0) return false
+      return true
+    })
+    const byName = (a, b) => a.name.localeCompare(b.name, 'id', { sensitivity: 'base' })
+    return [...list].sort((a, b) => {
+      if (filters.sort === 'name_desc') return byName(b, a)
+      if (filters.sort === 'debt') return (b.debt || 0) - (a.debt || 0) || byName(a, b)
+      if (filters.sort === 'balance') return (b.balance || 0) - (a.balance || 0) || byName(a, b)
+      if (filters.sort === 'orders') return (b.order_count || 0) - (a.order_count || 0) || byName(a, b)
+      if (filters.sort === 'newest') return (b.id || 0) - (a.id || 0)
+      return byName(a, b)
+    })
+  }, [rows, filters])
+
+  const setFilter = (key) => (e) => setFilters((f) => ({ ...f, [key]: e.target.value }))
+  const isDefault = Object.keys(DEFAULT_FILTERS).every((k) => filters[k] === DEFAULT_FILTERS[k])
 
   return (
     <div>
@@ -110,29 +135,71 @@ export default function Customers() {
         )} />
 
       <div className="card">
-        <div className="p-3 sm:p-4 border-b border-slate-100 flex flex-col sm:flex-row gap-2 sm:items-center">
-          <div className="relative flex-1">
-            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-500" />
-            <input className="input pl-9" aria-label="Cari customer" placeholder="Cari nama, telepon, atau kode customer…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="p-3 sm:p-4 border-b border-slate-100 space-y-3">
+          <div>
+            <label htmlFor="customer-search" className="block text-xs font-medium text-ink-600 mb-1">Cari customer</label>
+            <div className="relative">
+              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-500" />
+              <input id="customer-search" className="input pl-9" placeholder="Cari nama, telepon, atau kode customer…" value={q} onChange={(e) => setQ(e.target.value)} />
+            </div>
           </div>
-          <label className="flex items-center gap-2 text-sm text-ink-700 select-none px-1">
-            <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)}
-              className="rounded border-slate-300 text-brand-600" />
-            Tampilkan nonaktif
-          </label>
-          <label className="flex items-center gap-2 text-sm text-ink-700 select-none px-1">
-            <input type="checkbox" checked={overdueOnly} onChange={(e) => setOverdueOnly(e.target.checked)}
-              className="rounded border-slate-300 text-brand-600" />
-            Piutang &gt; 30 hari
-          </label>
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="min-w-[132px] flex-1 sm:flex-none">
+              <label htmlFor="customer-status" className="block text-xs font-medium text-ink-600 mb-1">Status</label>
+              <select id="customer-status" className="input" value={filters.status} onChange={setFilter('status')}>
+                <option value="aktif">Aktif</option>
+                <option value="nonaktif">Nonaktif</option>
+                <option value="semua">Semua status</option>
+              </select>
+            </div>
+            <div className="min-w-[150px] flex-1 sm:flex-none">
+              <label htmlFor="customer-debt" className="block text-xs font-medium text-ink-600 mb-1">Piutang</label>
+              <select id="customer-debt" className="input" value={filters.debt} onChange={setFilter('debt')}>
+                <option value="semua">Semua</option>
+                <option value="ada">Ada piutang</option>
+                <option value="30">Piutang &gt; 30 hari</option>
+                <option value="lunas">Tanpa piutang</option>
+              </select>
+            </div>
+            <div className="min-w-[132px] flex-1 sm:flex-none">
+              <label htmlFor="customer-balance" className="block text-xs font-medium text-ink-600 mb-1">Saldo</label>
+              <select id="customer-balance" className="input" value={filters.balance} onChange={setFilter('balance')}>
+                <option value="semua">Semua</option>
+                <option value="ada">Ada saldo</option>
+                <option value="tanpa">Tanpa saldo</option>
+              </select>
+            </div>
+            <div className="min-w-[160px] flex-1 sm:flex-none">
+              <label htmlFor="customer-sort" className="block text-xs font-medium text-ink-600 mb-1">Urutkan</label>
+              <select id="customer-sort" className="input" value={filters.sort} onChange={setFilter('sort')}>
+                <option value="name">Nama A–Z</option>
+                <option value="name_desc">Nama Z–A</option>
+                <option value="debt">Piutang terbesar</option>
+                <option value="balance">Saldo terbesar</option>
+                <option value="orders">Order terbanyak</option>
+                <option value="newest">Terbaru</option>
+              </select>
+            </div>
+            {!isDefault && (
+              <button type="button" className="btn-secondary" onClick={() => setFilters(DEFAULT_FILTERS)}>
+                <RotateCcw size={14} /> Reset filter
+              </button>
+            )}
+          </div>
         </div>
 
         {!rows ? <LoadingBlock variant="table" /> : rows.length === 0 ? (
           <EmptyState title="Customer tidak ditemukan" description="Coba kata kunci lain atau tambahkan customer baru."
             action={can('customer.write') && <button className="btn-primary" onClick={() => setModal({ open: true, customer: null })}>
               <Plus size={16} /> Customer baru</button>} />
+        ) : shown.length === 0 ? (
+          <EmptyState title="Tidak ada customer yang cocok"
+            description="Ubah atau reset filter untuk melihat customer lain."
+            action={<button type="button" className="btn-secondary" onClick={() => setFilters(DEFAULT_FILTERS)}>
+              <RotateCcw size={14} /> Reset filter</button>} />
         ) : (
           <div className="table-wrap max-w-full">
+            <p className="px-3 sm:px-4 pt-3 pb-2 text-xs text-ink-500">Menampilkan {shown.length} dari {rows.length} customer</p>
             <table className="w-full md:min-w-[680px]">
               <thead className="bg-slate-50/80 border-b border-slate-100">
                 <tr>
@@ -146,7 +213,7 @@ export default function Customers() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {rows.map((c) => (
+                {shown.map((c) => (
                   <tr key={c.id} className="hover:bg-slate-50/60">
                     <td className="td">
                       <div className="flex items-center gap-2 flex-wrap">
