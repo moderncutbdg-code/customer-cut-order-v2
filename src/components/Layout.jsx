@@ -3,9 +3,10 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import {
   LayoutDashboard, ClipboardList, Factory, Wallet, ReceiptText, Users, Settings, ShieldCheck,
   Scissors, LogOut, Menu, Bell, ChevronDown, CreditCard, Package, BarChart3, UserCog, X, Search,
-  BookOpen, Info,
+  BookOpen, Info, Download,
 } from 'lucide-react'
 import { useAuth } from '../auth'
+import { useInstallPrompt } from '../pwa'
 import { api, apiPost } from '../api'
 import { formatDateTime } from '../utils'
 import ThemeToggle from './ThemeToggle'
@@ -129,6 +130,7 @@ function MobileTabBar() {
 export default function Layout() {
   const { user, logout } = useAuth()
   const [drawer, setDrawer] = useState(false)
+  const { canInstall, install } = useInstallPrompt()
   const [menu, setMenu] = useState(false)
   const [notif, setNotif] = useState({ open: false, data: [], unread: 0 })
   const [quick, setQuick] = useState('')
@@ -222,6 +224,19 @@ export default function Layout() {
           <Link to="/orders" className="md:hidden p-2 rounded-lg text-ink-700 hover:bg-slate-100" aria-label="Cari order">
             <Search size={20} />
           </Link>
+          {canInstall && (
+            <button
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-brand-700 bg-brand-50 hover:bg-brand-100 border border-brand-100"
+              onClick={install}
+            >
+              <Download size={15} /> Pasang aplikasi
+            </button>
+          )}
+          {canInstall && (
+            <button className="sm:hidden p-2 rounded-lg text-brand-700 hover:bg-slate-100" onClick={install} aria-label="Pasang aplikasi">
+              <Download size={20} />
+            </button>
+          )}
           <ThemeToggle />
           <div className="relative" ref={notifRef}>
             <button
