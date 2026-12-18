@@ -12,6 +12,7 @@ import OrderDetail from './pages/OrderDetail'
 import Customers from './pages/Customers'
 import CustomerDetail from './pages/CustomerDetail'
 import Payments from './pages/Payments'
+import Receivables from './pages/Receivables'
 import Receipt from './pages/Receipt'
 import Expenses from './pages/Expenses'
 import Services from './pages/Services'
@@ -67,6 +68,7 @@ export default function App() {
             <Route path="/customers" element={<Customers />} />
             <Route path="/customers/:id" element={<CustomerDetail />} />
             <Route path="/payments" element={<Payments />} />
+            <Route path="/receivables" element={<Receivables />} />
             <Route path="/expenses" element={<Expenses />} />
             <Route path="/services" element={<Services />} />
             <Route path="/production" element={<Production />} />

@@ -795,3 +795,25 @@ test('pulihkan dari file .db unggahan: data kembali, pengguna dan pengaturan tet
   const opRes = await fetch(`${srv.base}/backup/restore-upload`, { method: 'POST', headers: { Authorization: `Bearer ${opLogin.json.token}` }, body: opFd })
   assert.equal(opRes.status, 403)
 })
+
+test('halaman piutang: API mengembalikan order belum lunas, umur, dan ringkasan', async () => {
+  const login = await api('/auth/login', { method: 'POST', body: { username: ADMIN.username, password: ADMIN.password } })
+  assert.equal(login.status, 200)
+  const t = login.json.token
+  const res = await api('/receivables', { token: t })
+  assert.equal(res.status, 200)
+  assert.ok(Array.isArray(res.json.rows) && Array.isArray(res.json.customers))
+  for (const r of res.json.rows) {
+    assert.ok(r.due > 0, 'hanya order dengan sisa tagihan')
+    assert.equal(r.due, r.total - r.paid)
+    assert.ok(['d0_30', 'd31_60', 'd61_90', 'd90'].includes(r.bucket))
+    assert.ok(r.age_days >= 0)
+  }
+  const sumBucket = Object.values(res.json.aging).reduce((a, b) => a + b, 0)
+  assert.equal(sumBucket, res.json.summary.total)
+  assert.equal(res.json.summary.total, res.json.rows.reduce((s, r) => s + r.due, 0))
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'src', 'pages', 'Receivables.jsx'), 'utf8')
+  assert.match(src, /title="Piutang"/)
+  assert.match(src, /Umur piutang/)
+  assert.match(src, /Cari piutang/)
+})

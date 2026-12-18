@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import {
   LayoutDashboard, ClipboardList, Factory, Wallet, ReceiptText, Users, Settings, ShieldCheck,
   Scissors, LogOut, Menu, Bell, ChevronDown, CreditCard, Package, BarChart3, UserCog, X, Search,
-  BookOpen, Info, Download, BellRing,
+  BookOpen, Info, Download, BellRing, Clock,
 } from 'lucide-react'
 import { useAuth } from '../auth'
 import { useInstallPrompt } from '../pwa'
@@ -24,6 +24,7 @@ const NAV = [
   ] },
   { section: 'Keuangan', items: [
     { to: '/payments', label: 'Pembayaran', icon: CreditCard, perm: 'payment.write', readable: true },
+    { to: '/receivables', label: 'Piutang', icon: Clock, perm: 'payment.write', readable: true },
     { to: '/expenses', label: 'Pengeluaran', icon: Wallet, perm: 'expense.write', readable: true },
     { to: '/reports', label: 'Laporan', icon: BarChart3 },
   ] },
