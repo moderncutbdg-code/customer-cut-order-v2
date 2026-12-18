@@ -30,6 +30,10 @@ export default function Settings() {
   const [confirm, setConfirm] = useState(null)
   const [restoreTarget, setRestoreTarget] = useState(null)
   const [restoreWord, setRestoreWord] = useState('')
+  const [uploadTarget, setUploadTarget] = useState(null)
+  const [uploadWord, setUploadWord] = useState('')
+  const [uploadBusy, setUploadBusy] = useState(false)
+  const uploadInput = useRef(null)
   const [restoreBusy, setRestoreBusy] = useState(false)
   const [loginLogs, setLoginLogs] = useState(null)
   const [sessionsBusy, setSessionsBusy] = useState(false)
@@ -167,6 +171,25 @@ export default function Settings() {
       toast.success(`Database dipulihkan dari ${res.restored}. Backup darurat: ${res.safety}.`)
       await logout()
     } catch (err) { toast.error(err.message) } finally { setRestoreBusy(false) }
+  }
+
+  const restoreUpload = async () => {
+    if (!uploadTarget || uploadWord.trim().toUpperCase() !== 'PULIHKAN') {
+      return toast.error('Ketik PULIHKAN untuk mengonfirmasi.')
+    }
+    setUploadBusy(true)
+    try {
+      const fd = new FormData()
+      fd.append('file', uploadTarget)
+      fd.append('confirm', uploadWord)
+      const res = await api('/backup/restore-upload', { method: 'POST', formData: fd })
+      setUploadTarget(null)
+      setUploadWord('')
+      toast.success(`Database dipulihkan dari ${res.restored}. Pengguna dan pengaturan tetap. Backup darurat: ${res.safety}.`)
+      loadBackups()
+      refresh()
+      refreshBusiness()
+    } catch (err) { toast.error(err.message) } finally { setUploadBusy(false) }
   }
 
   const makeBackup = async () => {
@@ -510,11 +533,22 @@ export default function Settings() {
                 <h2 className="font-bold text-ink-900">Backup database</h2>
                 <p className="text-sm text-ink-500">Backup otomatis dibuat sekali sehari saat aplikasi dijalankan.</p>
               </div>
-              {can('backup.write') && (
-                <button className="btn-primary" onClick={makeBackup} disabled={backupBusy}>
-                  {backupBusy ? <Spinner size={16} /> : <HardDriveDownload size={16} />} Buat backup sekarang
-                </button>
-              )}
+              <div className="flex flex-wrap gap-2">
+                {user?.role === 'admin' && can('backup.restore') && (
+                  <>
+                    <input ref={uploadInput} type="file" accept=".db,.sqlite,.sqlite3" className="hidden"
+                      onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) { setUploadTarget(f); setUploadWord('') } }} />
+                    <button className="btn-secondary" onClick={() => uploadInput.current?.click()}>
+                      <Upload size={16} /> Pulihkan dari file
+                    </button>
+                  </>
+                )}
+                {can('backup.write') && (
+                  <button className="btn-primary" onClick={makeBackup} disabled={backupBusy}>
+                    {backupBusy ? <Spinner size={16} /> : <HardDriveDownload size={16} />} Buat backup sekarang
+                  </button>
+                )}
+              </div>
             </div>
             <p className="text-xs text-ink-500 mt-3 bg-slate-50 rounded-lg px-3 py-2">
               Pemulihan bisa langsung dari daftar di bawah (admin, perlu konfirmasi). Kondisi database saat itu otomatis
@@ -569,6 +603,26 @@ export default function Settings() {
             <button className="btn-secondary" onClick={() => { setRestoreTarget(null); setRestoreWord('') }}>Batal</button>
             <button className="btn-danger" onClick={restoreBackup} disabled={restoreBusy || restoreWord.trim().toUpperCase() !== 'PULIHKAN'}>
               {restoreBusy ? <Spinner size={16} /> : <RotateCcw size={16} />} Pulihkan sekarang
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal open={!!uploadTarget} onClose={() => { if (!uploadBusy) { setUploadTarget(null); setUploadWord('') } }} title="Pulihkan dari file database?" size="sm">
+        <div className="space-y-3 text-sm">
+          <p className="text-ink-700">
+            File <span className="font-medium break-all">{uploadTarget?.name}</span> akan menggantikan data customer, order,
+            pembayaran, dan lainnya. Pengguna, password, dan pengaturan usaha tetap seperti sekarang.
+            Data saat ini diamankan dulu sebagai backup darurat.
+          </p>
+          <Field label="Ketik PULIHKAN untuk melanjutkan">
+            <input className="input" value={uploadWord} autoFocus
+              onChange={(e) => setUploadWord(e.target.value)} aria-label="Konfirmasi pemulihan file" />
+          </Field>
+          <div className="flex justify-end gap-2 pt-1">
+            <button className="btn-secondary" disabled={uploadBusy} onClick={() => { setUploadTarget(null); setUploadWord('') }}>Batal</button>
+            <button className="btn-danger" onClick={restoreUpload} disabled={uploadBusy || uploadWord.trim().toUpperCase() !== 'PULIHKAN'}>
+              {uploadBusy ? <Spinner size={16} /> : <RotateCcw size={16} />} Pulihkan sekarang
             </button>
           </div>
         </div>

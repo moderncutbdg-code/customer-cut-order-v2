@@ -1,6 +1,9 @@
 const express = require('express')
 const path = require('path')
 const fs = require('fs')
+const os = require('os')
+const crypto = require('crypto')
+const multer = require('multer')
 const bcrypt = require('bcryptjs')
 const Database = require('better-sqlite3')
 const db = require('../db')
@@ -311,8 +314,70 @@ BEGIN
 END;
 `
 
-// Pulihkan database dari file backup. Admin saja, harus mengetik PULIHKAN,
+// Pulihkan isi database dari file SQLite. Admin saja, harus mengetik PULIHKAN,
 // dan kondisi sekarang selalu diamankan dulu sebagai backup darurat.
+// keepAccountData: tabel users & settings tidak disentuh, jadi password dan pengaturan tetap.
+function restoreDatabase(full, label, { keepAccountData = false, actor = null } = {}) {
+  let src
+  try {
+    src = new Database(full, { readonly: true, fileMustExist: true })
+    const integrity = src.pragma('integrity_check', { simple: true })
+    if (integrity !== 'ok') throw new Error(`pemeriksaan integritas: ${integrity}`)
+    const tables = new Set(src.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((r) => r.name))
+    if (!tables.has('users') || !tables.has('orders')) throw new Error('file ini bukan backup aplikasi')
+    const admins = src.prepare("SELECT COUNT(*) AS c FROM users WHERE role = 'admin' AND active = 1").get().c
+    if (!admins) throw new Error('backup tidak memiliki admin aktif')
+  } catch (err) {
+    if (src) src.close()
+    throw Object.assign(new Error(`Backup tidak valid: ${err.message}.`), { status: 400 })
+  }
+
+  const safety = createBackup()
+  const skip = keepAccountData ? new Set(['users', 'settings']) : new Set()
+  let attached = false
+  try {
+    db.exec('DROP TRIGGER IF EXISTS activity_logs_no_update')
+    db.exec('DROP TRIGGER IF EXISTS activity_logs_no_delete')
+    db.pragma('foreign_keys = OFF')
+    db.prepare('ATTACH DATABASE ? AS restore_src').run(full)
+    attached = true
+
+    const copy = db.transaction(() => {
+      for (const table of RESTORE_TABLES) {
+        if (skip.has(table)) continue
+        const srcCols = src.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name)
+        if (!srcCols.length) continue
+        const dstCols = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name)
+        const shared = dstCols.filter((c) => srcCols.includes(c))
+        if (!shared.length) continue
+        db.exec(`DELETE FROM main.${table}`)
+        db.prepare(`INSERT INTO main.${table} (${shared.join(', ')}) SELECT ${shared.join(', ')} FROM restore_src.${table}`).run()
+      }
+      // Saat users dipertahankan, baris yang merujuk user dari file asal diabaikan relasinya.
+      const broken = db.prepare('PRAGMA foreign_key_check').all()
+        .filter((b) => !(keepAccountData && b.parent === 'users'))
+      if (broken.length) throw new Error(`data backup melanggar relasi antar tabel (${broken.length} baris)`)
+    })
+    copy()
+  } catch (err) {
+    throw Object.assign(new Error(`Pemulihan gagal: ${err.message}. Data lama tidak diubah; backup darurat: ${safety}.`), { status: 400 })
+  } finally {
+    if (attached) {
+      try { db.exec('DETACH DATABASE restore_src') } catch { /* sudah terlepas */ }
+    }
+    db.pragma('foreign_keys = ON')
+    db.exec(AUDIT_TRIGGERS)
+    src.close()
+  }
+
+  if (!keepAccountData) {
+    // Semua sesi lama diakhiri supaya setiap orang masuk dengan data yang baru dipulihkan.
+    db.prepare('UPDATE users SET token_version = token_version + 1').run()
+  }
+  logActivity(actor, 'restore', 'backup', null, `Memulihkan database dari ${label} (backup darurat ${safety})${keepAccountData ? ' — pengguna dan pengaturan dipertahankan' : ''}`)
+  return { safety }
+}
+
 router.post('/backup/:file/restore', requirePerm('backup.restore'), (req, res) => {
   if (req.user.role !== 'admin') {
     return res.status(403).json({ error: 'Hanya admin yang dapat memulihkan database.' })
@@ -325,60 +390,48 @@ router.post('/backup/:file/restore', requirePerm('backup.restore'), (req, res) =
   const full = path.join(BACKUP_DIR, file)
   if (!fs.existsSync(full)) return res.status(404).json({ error: 'Backup tidak ditemukan.' })
 
-  let src
   try {
-    src = new Database(full, { readonly: true, fileMustExist: true })
-    const integrity = src.pragma('integrity_check', { simple: true })
-    if (integrity !== 'ok') throw new Error(`pemeriksaan integritas: ${integrity}`)
-    const tables = new Set(src.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((r) => r.name))
-    if (!tables.has('users') || !tables.has('orders')) throw new Error('file ini bukan backup aplikasi')
-    const admins = src.prepare("SELECT COUNT(*) AS c FROM users WHERE role = 'admin' AND active = 1").get().c
-    if (!admins) throw new Error('backup tidak memiliki admin aktif')
+    const { safety } = restoreDatabase(full, file, { actor: req.user })
+    res.json({ ok: true, restored: file, safety, reauth: true })
   } catch (err) {
-    if (src) src.close()
-    return res.status(400).json({ error: `Backup tidak valid: ${err.message}.` })
+    res.status(err.status || 500).json({ error: err.message })
   }
+})
 
-  const safety = createBackup()
-  let attached = false
-  try {
-    db.exec('DROP TRIGGER IF EXISTS activity_logs_no_update')
-    db.exec('DROP TRIGGER IF EXISTS activity_logs_no_delete')
-    db.pragma('foreign_keys = OFF')
-    db.prepare('ATTACH DATABASE ? AS restore_src').run(full)
-    attached = true
+const restoreUpload = multer({
+  storage: multer.diskStorage({
+    destination: os.tmpdir(),
+    filename: (req, file, cb) => cb(null, `lasercut-restore-${crypto.randomBytes(8).toString('hex')}.db`),
+  }),
+  limits: { fileSize: 512 * 1024 * 1024, files: 1 },
+})
 
-    const copy = db.transaction(() => {
-      for (const table of RESTORE_TABLES) {
-        const srcCols = src.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name)
-        if (!srcCols.length) continue
-        const dstCols = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name)
-        const shared = dstCols.filter((c) => srcCols.includes(c))
-        if (!shared.length) continue
-        db.exec(`DELETE FROM main.${table}`)
-        db.prepare(`INSERT INTO main.${table} (${shared.join(', ')}) SELECT ${shared.join(', ')} FROM restore_src.${table}`).run()
-      }
-      const broken = db.prepare('PRAGMA foreign_key_check').all()
-      if (broken.length) throw new Error(`data backup melanggar relasi antar tabel (${broken.length} baris)`)
-    })
-    copy()
-  } catch (err) {
-    return res.status(400).json({
-      error: `Pemulihan gagal: ${err.message}. Data lama tidak diubah; backup darurat: ${safety}.`,
-    })
-  } finally {
-    if (attached) {
-      try { db.exec('DETACH DATABASE restore_src') } catch { /* sudah terlepas */ }
+// Pulihkan dari file .db yang diunggah dari komputer. Password & pengaturan user tetap.
+router.post('/backup/restore-upload', requirePerm('backup.restore'), (req, res) => {
+  if (req.user.role !== 'admin') {
+    return res.status(403).json({ error: 'Hanya admin yang dapat memulihkan database.' })
+  }
+  restoreUpload.single('file')(req, res, (uploadErr) => {
+    if (uploadErr) {
+      const msg = uploadErr.code === 'LIMIT_FILE_SIZE' ? 'Ukuran file melebihi batas 512 MB.' : `Unggah gagal: ${uploadErr.message}`
+      return res.status(400).json({ error: msg })
     }
-    db.pragma('foreign_keys = ON')
-    db.exec(AUDIT_TRIGGERS)
-    src.close()
-  }
-
-  // Semua sesi lama diakhiri supaya setiap orang masuk dengan data yang baru dipulihkan.
-  db.prepare('UPDATE users SET token_version = token_version + 1').run()
-  logActivity(req.user, 'restore', 'backup', null, `Memulihkan database dari ${file} (backup darurat ${safety})`)
-  res.json({ ok: true, restored: file, safety, reauth: true })
+    if (!req.file) return res.status(400).json({ error: 'Pilih file database (.db) terlebih dahulu.' })
+    const tmp = req.file.path
+    const cleanup = () => { try { fs.unlinkSync(tmp) } catch { /* sudah terhapus */ } }
+    try {
+      if (String(req.body.confirm || '').trim().toUpperCase() !== 'PULIHKAN') {
+        return res.status(400).json({ error: 'Ketik PULIHKAN untuk mengonfirmasi pemulihan.' })
+      }
+      const label = path.basename(String(req.file.originalname || 'file.db')).slice(0, 120)
+      const { safety } = restoreDatabase(tmp, label, { keepAccountData: true, actor: req.user })
+      res.json({ ok: true, restored: label, safety, reauth: false })
+    } catch (err) {
+      res.status(err.status || 500).json({ error: err.message })
+    } finally {
+      cleanup()
+    }
+  })
 })
 
 module.exports = { router, publicRouter, ensureDailyBackup }

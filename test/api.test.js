@@ -734,3 +734,64 @@ test('filter halaman customer: kontrol tersedia dan data API mendukung semua fil
     }
   })
 })
+
+test('pulihkan dari file .db unggahan: data kembali, pengguna dan pengaturan tetap', async () => {
+  const loginAwal = await api('/auth/login', { method: 'POST', body: { username: ADMIN.username, password: ADMIN.password } })
+  assert.equal(loginAwal.status, 200)
+  token = loginAwal.json.token
+  const made = await api('/backup', { method: 'POST', token })
+  assert.equal(made.status, 201)
+  const dl = await fetch(`${srv.base}/backup/${made.json.file}/download`, { headers: { Authorization: `Bearer ${token}` } })
+  assert.equal(dl.status, 200)
+  const backupBytes = Buffer.from(await dl.arrayBuffer())
+
+  // Ubah data setelah backup: pengaturan dan customer baru.
+  const setRes = await api('/settings', { method: 'PUT', token, body: { business_name: 'Usaha Setelah Backup' } })
+  assert.equal(setRes.status, 200)
+  const cust = await api('/customers', { method: 'POST', token, body: { name: 'Customer Pasca Backup' } })
+  assert.equal(cust.status, 201)
+
+  // File bukan database ditolak tanpa mengubah data.
+  const bad = new FormData()
+  bad.append('file', new Blob(['bukan sqlite']), 'rusak.db')
+  bad.append('confirm', 'PULIHKAN')
+  const badRes = await fetch(`${srv.base}/backup/restore-upload`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: bad })
+  assert.equal(badRes.status, 400)
+  assert.equal((await api('/customers', { token })).json.some((c) => c.name === 'Customer Pasca Backup'), true)
+
+  // Konfirmasi salah ditolak.
+  const wrong = new FormData()
+  wrong.append('file', new Blob([backupBytes]), 'backup-pc.db')
+  wrong.append('confirm', 'ya')
+  const wrongRes = await fetch(`${srv.base}/backup/restore-upload`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: wrong })
+  assert.equal(wrongRes.status, 400)
+
+  // Unggah file backup; customer pasca backup hilang, pengaturan & password tetap.
+  const fd = new FormData()
+  fd.append('file', new Blob([backupBytes]), 'backup-pc.db')
+  fd.append('confirm', 'PULIHKAN')
+  const res = await fetch(`${srv.base}/backup/restore-upload`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd })
+  assert.equal(res.status, 200)
+  const body = await res.json()
+  assert.equal(body.restored, 'backup-pc.db')
+  assert.equal(body.reauth, false)
+
+  const customers = await api('/customers', { token })
+  assert.equal(customers.status, 200, 'sesi admin tetap berlaku setelah pemulihan')
+  assert.equal(customers.json.some((c) => c.name === 'Customer Pasca Backup'), false)
+
+  const login = await api('/auth/login', { method: 'POST', body: { username: ADMIN.username, password: ADMIN.password } })
+  assert.equal(login.status, 200, 'password admin tidak berubah')
+  const settings = await api('/settings', { token })
+  assert.equal(settings.json.business_name, 'Usaha Setelah Backup', 'pengaturan tidak tertimpa backup')
+
+  // Non-admin tidak boleh memakai endpoint unggah.
+  const users = await api('/users', { method: 'POST', token, body: { username: 'qaop', password: 'qa-op-123', name: 'Operator QA', role: 'operator' } })
+  assert.ok([200, 201].includes(users.status))
+  const opLogin = await api('/auth/login', { method: 'POST', body: { username: 'qaop', password: 'qa-op-123' } })
+  const opFd = new FormData()
+  opFd.append('file', new Blob([backupBytes]), 'backup-pc.db')
+  opFd.append('confirm', 'PULIHKAN')
+  const opRes = await fetch(`${srv.base}/backup/restore-upload`, { method: 'POST', headers: { Authorization: `Bearer ${opLogin.json.token}` }, body: opFd })
+  assert.equal(opRes.status, 403)
+})
